@@ -355,7 +355,13 @@ export class Adegan3D {
     this.kabkotaLayer.visible = true;
     this.detailLayer.visible = false;
     this.detailCache = new Map();
+    this.demoDetailCache = new Map();
     this.detailScaleGoal = 1.0;
+    this.isDemoTheme = false;
+    this.isKecDetail = false;
+    this.kecMeshes = [];
+    this.hoveredKec = null;
+    this.selectedKec = null;
 
     this.wilayahMeshes = [];
     this.fasMeshes = [];
@@ -506,17 +512,27 @@ export class Adegan3D {
   _showTip(hitObj) {
     if (!this.tipEl) return;
     const { fMeta, stat } = hitObj.userData;
-    const key = `${fMeta.kode}|${this.detailLens}`;
+    const key = `${fMeta.kode}|${hitObj.userData.isDemo ? 'demo' : this.detailLens}`;
     if (key !== this.tipKey) {
       this.tipKey = key;
-      const ok = stat.gap >= 0;
-      const gap = `${stat.gap >= 0 ? '+' : ''}${nf.format(stat.gap)}`;
-      this.tipEl.innerHTML =
-        `<strong>${fMeta.nama}</strong>` +
-        `<span class="tip-cat"><i style="background:${fMeta.warna}"></i>${fMeta.kategori}</span>` +
-        `<span class="tip-row">Eksisting <b>${nf.format(stat.n)}</b> · Butuh <b>${nf.format(stat.butuh)}</b></span>` +
-        `<span class="tip-row ${ok ? 'ok' : 'bad'}">${ok ? 'Memenuhi' : 'Defisit'} SNI (${gap})</span>` +
-        `<em>Klik untuk detail</em>`;
+      if (hitObj.userData.isDemo) {
+        const dStat = hitObj.userData.demoStat;
+        this.tipEl.innerHTML =
+          `<strong>${fMeta.nama}</strong>` +
+          `<span class="tip-cat"><i style="background:${fMeta.warna}"></i>${fMeta.kategori}</span>` +
+          `<span class="tip-row">${dStat.valLabel} <b>${dStat.valText}</b></span>` +
+          `<span class="tip-row ${dStat.good ? 'ok' : ''}">${dStat.vsText}</span>` +
+          `<em>Klik untuk detail</em>`;
+      } else {
+        const ok = stat.gap >= 0;
+        const gap = `${stat.gap >= 0 ? '+' : ''}${nf.format(stat.gap)}`;
+        this.tipEl.innerHTML =
+          `<strong>${fMeta.nama}</strong>` +
+          `<span class="tip-cat"><i style="background:${fMeta.warna}"></i>${fMeta.kategori}</span>` +
+          `<span class="tip-row">Eksisting <b>${nf.format(stat.n)}</b> · Butuh <b>${nf.format(stat.butuh)}</b></span>` +
+          `<span class="tip-row ${ok ? 'ok' : 'bad'}">${ok ? 'Memenuhi' : 'Defisit'} SNI (${gap})</span>` +
+          `<em>Klik untuk detail</em>`;
+      }
     }
     const cw = this.canvas.clientWidth;
     const tw = this.tipEl.offsetWidth || 220;
@@ -1257,7 +1273,444 @@ export class Adegan3D {
     this.orbitGoal = { theta: this.northTheta, phi: 0.74, radius: this._getRadiusForSpan(330, 340) };
   }
 
+  showKabKotaDemoDetail(w) {
+    this.level = 2;
+    this.selectedWilayah = w;
+    this.hoveredWilayah = null;
+    this.hoveredFasilitas = null;
+    this._hideTip();
+
+    this.kabkotaLayer.visible = false;
+    this.detailLayer.visible = true;
+    this.labelLayer.style.display = 'none';
+
+    this._buildDemoDetailLayer(w);
+
+    this.detailLayer.scale.setScalar(0.76);
+    this.detailLayer.position.set(THREE.MathUtils.clamp(w.cx * 0.18, -22, 22), -4, THREE.MathUtils.clamp(w.cy * 0.18, -16, 16));
+    this.detailScaleGoal = 1.0;
+
+    this.camGoalTarget.set(0, 6, 0);
+    this.orbitGoal = { theta: this.northTheta, phi: 0.78, radius: this._getRadiusForSpan(158, 170) };
+  }
+
+  _buildDemoDetailLayer(w) {
+    while (this.detailLayer.children.length) this.detailLayer.remove(this.detailLayer.children[0]);
+
+    if (this.demoDetailCache.has(w.kode)) {
+      const cached = this.demoDetailCache.get(w.kode);
+      this.detailLayer.add(cached.root);
+      this.fasMeshes = cached.fasMeshes;
+      this.detailAnimators = cached.animators;
+      for (const hit of this.fasMeshes) hit.userData.plinth.scale.y = 0.1;
+      this.introT = 0;
+      if (this.fasMeshes.length) this.selectFasilitas(this.fasMeshes[0].userData.fMeta.kode);
+      return;
+    }
+
+    const root = new THREE.Group();
+    const fasMeshes = [];
+    const animators = [];
+    const d = w.demo || {};
+
+    const shapes = [];
+    for (const ringObj of w.rings) {
+      const outerStr = typeof ringObj === 'string' ? ringObj : ringObj.outer;
+      const pts = parseRing2D(outerStr);
+      if (pts.length >= 3) {
+        const shape = new THREE.Shape(pts);
+        if (ringObj.holes && ringObj.holes.length) {
+          for (const holeStr of ringObj.holes) {
+            const hPts = parseRing2D(holeStr);
+            if (hPts.length >= 3) shape.holes.push(new THREE.Path(hPts));
+          }
+        }
+        shapes.push(shape);
+      }
+    }
+
+    const rawGeo = new THREE.ExtrudeGeometry(shapes, {
+      depth: 1, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.12, bevelSegments: 2
+    });
+    rawGeo.rotateX(-Math.PI / 2);
+    rawGeo.computeBoundingBox();
+
+    const box = rawGeo.boundingBox;
+    const rawCx = (box.min.x + box.max.x) * 0.5;
+    const rawCz = (box.min.z + box.max.z) * 0.5;
+    const rawSpan = Math.max(box.max.x - box.min.x, box.max.z - box.min.z, 1);
+    const normScale = 96 / rawSpan;
+
+    const disc = new THREE.Mesh(
+      new THREE.CylinderGeometry(64, 67, 2.4, 64),
+      new THREE.MeshStandardMaterial({ color: 0xe3e7ec, roughness: 0.9, metalness: 0.03 })
+    );
+    disc.position.y = -1.4;
+    disc.receiveShadow = true;
+    root.add(disc);
+
+    const slabH = 5.2;
+    const landMat = new THREE.MeshStandardMaterial({
+      color: 0xd4e0ec,
+      roughness: 0.72,
+      metalness: 0.04
+    });
+    const landMesh = new THREE.Mesh(rawGeo, landMat);
+    landMesh.position.set(-rawCx * normScale, 0, -rawCz * normScale);
+    landMesh.scale.set(normScale, slabH, normScale);
+    landMesh.castShadow = true;
+    landMesh.receiveShadow = true;
+    this._addPerimeterStroke(landMesh, w.rings, 1.065, 0.96);
+    root.add(landMesh);
+
+    const surfaceY = slabH * 1.06;
+    const prePts = (w.fas_pts && w.fas_pts.length >= 6)
+      ? [w.fas_pts[0], w.fas_pts[2], w.fas_pts[4], w.fas_pts[6], w.fas_pts[8], w.fas_pts[9]].map(([x, y]) => ({ x, y }))
+      : samplePointsInsidePolygons(w.rings, 6).map(p => ({ x: p.x, y: -p.y }));
+
+    const fd = (v) => Number(v || 0).toFixed(1).replace('.', ',');
+
+    const pillars = [
+      {
+        kode: 'kepadatan', nama: 'Kepadatan Penduduk', kategori: 'Distribusi Ruang', warna: '#1e3a5f',
+        h: Math.max(2.6, Math.min(13.5, (Math.log10(Math.max(250, d.kepadatan || 500)) - 2.3) * 6.5)),
+        refH: (Math.log10(1370) - 2.3) * 6.5,
+        demoStat: { valLabel: 'Kepadatan', valText: `${nf.format(Math.round(d.kepadatan || 0))} jiwa/km²`, vsText: `Rata-rata Jabar: 1.370 jiwa/km²`, good: (d.kepadatan || 0) <= 2000 }
+      },
+      {
+        kode: 'laju', nama: 'Laju Pertumbuhan', kategori: 'Dinamika Penduduk', warna: '#2d517b',
+        h: Math.max(2.6, Math.min(13.5, 2.5 + Math.max(0, (d.laju || 0.8) - 0.5) * 10.5)),
+        refH: 2.5 + (1.06 - 0.5) * 10.5,
+        demoStat: { valLabel: 'Laju 2020–2025', valText: `+${fd(d.laju)}% / tahun`, vsText: `Rata-rata Jabar: +1,06% / tahun`, good: (d.laju || 0) <= 1.1 }
+      },
+      {
+        kode: 'rasio_jk', nama: 'Komposisi Gender', kategori: 'Struktur Kelamin', warna: '#3c6491',
+        h: Math.max(3.0, Math.min(13.0, 3.0 + Math.max(0, (d.rasio_jk || 101) - 99) * 1.45)),
+        refH: 3.0 + (102.4 - 99) * 1.45,
+        demoStat: { valLabel: 'Rasio JK', valText: `${fd(d.rasio_jk)} L / 100 P`, vsText: `L ${nf.format(d.laki || 0)} · P ${nf.format(d.perempuan || 0)}`, good: true }
+      },
+      {
+        kode: 'kk', nama: 'Kepala Keluarga (KK)', kategori: 'Rumah Tangga', warna: '#4f7aa6',
+        h: Math.max(2.8, Math.min(13.0, 2.8 + Math.max(0, (d.jiwa_per_kk || 2.8) - 2.4) * 8.5)),
+        refH: 2.8 + (2.92 - 2.4) * 8.5,
+        demoStat: { valLabel: 'Total KK', valText: `${nf.format(d.kk || 0)} KK`, vsText: `Rata-rata ${fd(d.jiwa_per_kk)} jiwa / KK`, good: true }
+      },
+      {
+        kode: 'tpt', nama: 'Pengangguran (TPT)', kategori: 'Ketenagakerjaan', warna: '#355c87',
+        h: Math.max(2.4, Math.min(13.5, 2.2 + Math.max(0, (d.tpt || 5) - 1.5) * 1.45)),
+        refH: 2.2 + (6.77 - 1.5) * 1.45,
+        demoStat: { valLabel: 'TPT 2025', valText: `${fd(d.tpt)}%`, vsText: `TPAK ${fd(d.tpak)}% · Jabar 6,8%`, good: (d.tpt || 0) <= 6.77 }
+      },
+      {
+        kode: 'ipm', nama: 'IPM & UMK 2026', kategori: 'Pembangunan Manusia', warna: '#1e3a5f',
+        h: Math.max(2.8, Math.min(13.8, 2.5 + Math.max(0, (w.ipm || 72) - 67) * 0.65)),
+        refH: 2.5 + (75.9 - 67) * 0.65,
+        demoStat: { valLabel: 'IPM 2025', valText: `${fd(w.ipm)} · UMK Rp ${fd((d.umk || 0) / 1e6)} Jt`, vsText: `Kemiskinan ${fd(w.miskin_pct)}%`, good: (w.ipm || 0) >= 75.9 }
+      }
+    ];
+
+    const colGeo = new THREE.CylinderGeometry(1.65, 2.1, 1, 24);
+    colGeo.translate(0, 0.5, 0);
+
+    pillars.forEach((p, idx) => {
+      const pt = prePts[idx] || { x: rawCx, y: rawCz };
+      const wx = (pt.x - rawCx) * normScale;
+      const wz = (pt.y - rawCz) * normScale;
+
+      const node = new THREE.Group();
+      node.position.set(wx, surfaceY, wz);
+
+      const baseDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.8, 4.3, 0.45, 28),
+        new THREE.MeshStandardMaterial({ color: 0xf7f9fc, roughness: 0.75, metalness: 0.05 })
+      );
+      baseDisc.position.y = 0.22;
+      baseDisc.receiveShadow = true;
+      baseDisc.castShadow = true;
+      node.add(baseDisc);
+
+      const frame = new THREE.Mesh(
+        new THREE.RingGeometry(4.35, 4.95, 32),
+        new THREE.MeshBasicMaterial({ color: 0x1e3a5f, side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false })
+      );
+      frame.rotation.x = -Math.PI / 2;
+      frame.position.y = 0.14;
+      frame.visible = false;
+      node.add(frame);
+
+      const baseColor = new THREE.Color(p.warna);
+      const plinthMat = new THREE.MeshStandardMaterial({ color: baseColor.clone(), roughness: 0.42, metalness: 0.12 });
+      const plinth = new THREE.Mesh(colGeo, plinthMat);
+      plinth.position.y = 0.44;
+      plinth.scale.y = 0.1;
+      plinth.castShadow = true;
+      plinth.receiveShadow = true;
+      node.add(plinth);
+
+      const sniRing = new THREE.Mesh(
+        new THREE.TorusGeometry(2.55, 0.11, 10, 32),
+        new THREE.MeshBasicMaterial({ color: 0x1b2430, transparent: true, opacity: 0.55 })
+      );
+      sniRing.rotation.x = Math.PI / 2;
+      sniRing.position.y = 0.44 + p.refH;
+      node.add(sniRing);
+
+      const bldg = new THREE.Group();
+      const finialMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.2 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.35, metalness: 0.18 });
+      const mats = [finialMat, accentMat];
+
+      if (p.kode === 'rasio_jk') {
+        const mBar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.2, 0.9), accentMat);
+        mBar.position.set(-0.7, p.h + 1.5, 0);
+        const fBar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.0, 0.9), new THREE.MeshStandardMaterial({ color: 0x7da0c4, roughness: 0.35 }));
+        fBar.position.set(0.7, p.h + 1.4, 0);
+        bldg.add(mBar, fBar);
+      } else {
+        const cap = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), finialMat);
+        cap.position.y = p.h + 2.0;
+        cap.castShadow = true;
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.12, 8, 24), accentMat);
+        halo.rotation.x = Math.PI / 2;
+        halo.position.y = p.h + 1.1;
+        bldg.add(cap, halo);
+        animators.push((dt) => { cap.rotation.y += dt * 0.9; });
+      }
+      bldg.position.y = 0.3;
+      node.add(bldg);
+
+      const hit = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.4, 4.4, Math.max(10, p.h + 4.5), 14),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hit.position.y = Math.max(5, (p.h + 4.5) * 0.5);
+      hit.userData = {
+        isDemo: true,
+        fMeta: { kode: p.kode, nama: p.nama, kategori: p.kategori, warna: p.warna },
+        demoStat: p.demoStat,
+        plinth,
+        bldg,
+        frame,
+        sniRing,
+        mats,
+        targetH: p.h,
+        baseColor,
+        lift: 0
+      };
+      node.add(hit);
+      fasMeshes.push(hit);
+      root.add(node);
+    });
+
+    this._addClouds(root, animators);
+    this.demoDetailCache.set(w.kode, { root, fasMeshes, animators });
+    this.detailLayer.add(root);
+    this.fasMeshes = fasMeshes;
+    this.detailAnimators = animators;
+    this.introT = 0;
+    if (this.fasMeshes.length) this.selectFasilitas(this.fasMeshes[0].userData.fMeta.kode);
+  }
+
+  setThemeVisuals(isDemo) {
+    this.isDemoTheme = isDemo;
+    if (this.capitalMarkers) {
+      this.capitalMarkers.forEach(c => { c.visible = !isDemo; });
+    }
+    if (this.gravityGroup) {
+      this.gravityGroup.visible = !isDemo && this.gravityEnabled;
+    }
+  }
+
+  showKabKotaKecamatanDetail(w, kecList) {
+    this.level = 2;
+    this.isKecDetail = true;
+    this.selectedWilayah = w;
+    this.hoveredWilayah = null;
+    this.hoveredFasilitas = null;
+    this.hoveredKec = null;
+    this.selectedKec = null;
+    this._hideTip();
+
+    this.kabkotaLayer.visible = false;
+    this.detailLayer.visible = true;
+    this.labelLayer.style.display = 'none';
+
+    this._buildKecamatanDetailLayer(w, kecList || []);
+
+    this.detailLayer.scale.setScalar(0.76);
+    this.detailLayer.position.set(THREE.MathUtils.clamp(w.cx * 0.18, -22, 22), -4, THREE.MathUtils.clamp(w.cy * 0.18, -16, 16));
+    this.detailScaleGoal = 1.0;
+
+    this.camGoalTarget.set(0, 4, 0);
+    this.orbitGoal = { theta: this.northTheta, phi: 0.76, radius: this._getRadiusForSpan(156, 168) };
+  }
+
+  _buildKecamatanDetailLayer(w, kecList) {
+    while (this.detailLayer.children.length) this.detailLayer.remove(this.detailLayer.children[0]);
+    this.fasMeshes = [];
+    this.detailAnimators = [];
+
+    if (this.demoDetailCache.has(w.kode)) {
+      const cached = this.demoDetailCache.get(w.kode);
+      this.detailLayer.add(cached.root);
+      this.kecMeshes = cached.kecMeshes;
+      for (const m of this.kecMeshes) {
+        m.scale.y = Math.max(1.5, m.userData.targetScaleY * 0.65);
+        m.position.y = 0;
+      }
+      if (this.kecMeshes.length) this.selectKecamatan(this.kecMeshes[0].userData.kec.id);
+      return;
+    }
+
+    const root = new THREE.Group();
+    const kecMeshes = [];
+
+    // Compute combined bounding box across all kecamatan rings to normalize to 96 world units
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const k of kecList) {
+      for (const rStr of k.rings) {
+        const pts = parseRing2D(rStr);
+        for (const p of pts) {
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+      }
+    }
+    const rawCx = (minX + maxX) * 0.5;
+    const rawCy = (minY + maxY) * 0.5;
+    const rawSpan = Math.max(maxX - minX, maxY - minY, 1);
+    const normScale = 96 / rawSpan;
+
+    const disc = new THREE.Mesh(
+      new THREE.CylinderGeometry(64, 67, 2.4, 64),
+      new THREE.MeshStandardMaterial({ color: 0xe3e7ec, roughness: 0.9, metalness: 0.03 })
+    );
+    disc.position.y = -1.4;
+    disc.receiveShadow = true;
+    root.add(disc);
+
+    const hasPop = kecList.some(k => k.penduduk > 0);
+    const maxMetric = Math.max(...kecList.map(k => hasPop ? (k.kepadatan || k.penduduk || 1) : (k.luas_km2 || 1)), 1);
+    const totalLuas = Math.max(0.1, kecList.reduce((s, k) => s + (k.luas_km2 || 0), 0));
+    const palette = [0x1e3a5f, 0x3c6491, 0x6f94ba, 0xa8bfd6];
+
+    const kecGroup = new THREE.Group();
+    kecGroup.position.set(-rawCx * normScale, 0, rawCy * normScale);
+    root.add(kecGroup);
+
+    kecList.forEach((k) => {
+      const shapes = [];
+      for (const rStr of k.rings) {
+        const pts = parseRing2D(rStr);
+        if (pts.length >= 3) shapes.push(new THREE.Shape(pts));
+      }
+      if (!shapes.length) return;
+
+      const geo = new THREE.ExtrudeGeometry(shapes, {
+        depth: 1,
+        bevelEnabled: true,
+        bevelThickness: 0.03,
+        bevelSize: 0.05,
+        bevelSegments: 1
+      });
+      geo.rotateX(-Math.PI / 2);
+
+      const val = hasPop ? (k.kepadatan || k.penduduk || 0) : (k.luas_km2 || 0);
+      const ratio = val / maxMetric;
+      const tier = ratio >= 0.72 ? 0 : ratio >= 0.42 ? 1 : ratio >= 0.18 ? 2 : 3;
+      const baseColor = new THREE.Color(palette[tier]);
+      const targetScaleY = hasPop ? (4.5 + ratio * 13.0) : (4.8 + ratio * 4.2);
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: baseColor.clone(),
+        roughness: 0.62,
+        metalness: 0.05
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.scale.set(normScale, targetScaleY * 0.65, normScale);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+
+      // Crisp white kecamatan border stroke
+      const borderMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+      for (const rStr of k.rings) {
+        const pts = parseRing2D(rStr);
+        if (pts.length >= 3) {
+          const v3 = pts.map(p => new THREE.Vector3(p.x, 1.045, -p.y));
+          const loop = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(v3), borderMat);
+          loop.renderOrder = 3;
+          mesh.add(loop);
+        }
+      }
+
+      mesh.userData = {
+        kec: k,
+        totalLuas,
+        baseColor,
+        borderMat,
+        targetScaleY,
+        targetY: 0
+      };
+      kecGroup.add(mesh);
+      kecMeshes.push(mesh);
+    });
+
+    this.demoDetailCache.set(w.kode, { root, kecMeshes });
+    this.detailLayer.add(root);
+    this.kecMeshes = kecMeshes;
+    if (this.kecMeshes.length) this.selectKecamatan(this.kecMeshes[0].userData.kec.id);
+  }
+
+  selectKecamatan(id) {
+    this.selectedKec = id;
+    for (const m of this.kecMeshes) this._refreshKecState(m);
+  }
+
+  _refreshKecState(mesh) {
+    const u = mesh.userData;
+    const isSel = this.selectedKec === u.kec.id;
+    const isHov = this.hoveredKec === u.kec.id;
+    u.targetY = isSel ? (isHov ? 3.2 : 2.2) : (isHov ? 1.8 : 0);
+    const c = u.baseColor.clone();
+    if (isSel) c.offsetHSL(0, 0.08, 0.12);
+    else if (isHov) c.offsetHSL(0, 0.04, 0.08);
+    mesh.material.color.copy(c);
+    mesh.material.emissive.setHex(isSel ? 0x22364d : isHov ? 0x162435 : 0x000000);
+    if (u.borderMat) u.borderMat.opacity = isSel ? 1.0 : isHov ? 0.98 : 0.85;
+  }
+
+  _showKecTip(mesh) {
+    if (!this.tipEl) return;
+    const { kec, totalLuas } = mesh.userData;
+    const key = `kec|${kec.id}`;
+    if (key !== this.tipKey) {
+      this.tipKey = key;
+      const share = ((kec.luas_km2 / totalLuas) * 100).toFixed(1).replace('.', ',');
+      const luasTxt = kec.luas_km2.toFixed(1).replace('.', ',');
+      const popLine = kec.penduduk
+        ? `<span class="tip-row ok">Penduduk <b>${nf.format(kec.penduduk)} jiwa</b> (${nf.format(Math.round(kec.kepadatan || 0))}/km²)</span>`
+        : `<span class="tip-row">Penduduk kecamatan: <b>siap diisi (CSV)</b></span>`;
+      this.tipEl.innerHTML =
+        `<strong>Kec. ${kec.nama}</strong>` +
+        `<span class="tip-row">Luas <b>${luasTxt} km²</b> (${share}% wilayah)</span>` +
+        popLine +
+        `<em>Klik untuk detail kecamatan</em>`;
+    }
+    const cw = this.canvas.clientWidth;
+    const tw = this.tipEl.offsetWidth || 220;
+    const th = this.tipEl.offsetHeight || 100;
+    let x = this.pointerPx.x + 18;
+    let y = this.pointerPx.y + 20;
+    if (x + tw > cw - 8) x = this.pointerPx.x - tw - 18;
+    if (y + th > this.canvas.clientHeight - 8) y = this.pointerPx.y - th - 14;
+    this.tipEl.style.transform = `translate(${Math.max(8, x)}px, ${Math.max(8, y)}px)`;
+    this.tipEl.classList.add('show');
+  }
+
   showKabKotaDetail(w, lens = 'gap') {
+    this.isKecDetail = false;
     this.level = 2;
     this.selectedWilayah = w;
     this.detailLens = lens;
@@ -1312,11 +1765,37 @@ export class Adegan3D {
         const ipm = w.ipm || 72;
         u.targetScaleY = 5 + Math.max(0, ipm - 68) * 2.5;
         u.baseColor.setHex(ipm >= 80 ? N1 : ipm >= 76 ? N2 : ipm >= 73 ? N3 : N4);
+      } else if (metric === 'kepadatan') {
+        const kep = (w.demo && w.demo.kepadatan) || w.kepadatan || 500;
+        u.targetScaleY = Math.max(6, Math.min(44, (Math.log10(Math.max(200, kep)) - 2.3) * 21));
+        u.baseColor.setHex(kep >= 8000 ? N1 : kep >= 2000 ? N2 : kep >= 1000 ? N3 : N4);
+      } else if (metric === 'laju') {
+        const laju = (w.demo && w.demo.laju) || 0.9;
+        u.targetScaleY = Math.max(6, Math.min(42, 6 + Math.max(0, laju - 0.55) * 38));
+        u.baseColor.setHex(laju >= 1.25 ? N1 : laju >= 1.05 ? N2 : laju >= 0.85 ? N3 : N4);
+      } else if (metric === 'rasio_jk') {
+        const rjk = (w.demo && w.demo.rasio_jk) || 101;
+        u.targetScaleY = Math.max(6, Math.min(40, 6 + Math.max(0, rjk - 99.5) * 5.8));
+        u.baseColor.setHex(rjk >= 104 ? N1 : rjk >= 102.5 ? N2 : rjk >= 101 ? N3 : N4);
+      } else if (metric === 'tpt') {
+        const tpt = (w.demo && w.demo.tpt) || 5;
+        u.targetScaleY = Math.max(6, Math.min(42, 5 + Math.max(0, tpt - 1.5) * 4.8));
+        u.baseColor.setHex(tpt >= 7.8 ? N1 : tpt >= 6.8 ? N2 : tpt >= 5.5 ? N3 : N4);
+      } else if (metric === 'umk') {
+        const umkJt = ((w.demo && w.demo.umk) || 2500000) / 1e6;
+        u.targetScaleY = Math.max(6, Math.min(42, 6 + Math.max(0, umkJt - 2.1) * 9.0));
+        u.baseColor.setHex(umkJt >= 5.0 ? N1 : umkJt >= 3.8 ? N2 : umkJt >= 2.8 ? N3 : N4);
       } else {
         u.targetScaleY = u.hSkor;
         u.baseColor.setHex(ORDE_COLORS[w.orde] || N4);
       }
       this._refreshWilayahState(m);
+    }
+
+    // Show Top-5 Sentralitas 3D badges only in Sentralitas mode
+    if (this.pinSprites) {
+      const showPins = metric === 'skor';
+      this.pinSprites.forEach(sp => { sp.visible = showPins; });
     }
   }
 
@@ -1330,7 +1809,7 @@ export class Adegan3D {
   }
 
   _updateGravityArcs(w) {
-    if (!this.gravityEnabled || this.level !== 1 || !w || !w.ibukota || !w.gravitasi_top3) {
+    if (this.isDemoTheme || !this.gravityEnabled || this.level !== 1 || !w || !w.ibukota || !w.gravitasi_top3) {
       if (this.gravityGroup.children.length) {
         while (this.gravityGroup.children.length) this.gravityGroup.remove(this.gravityGroup.children[0]);
         this.lastGravityKode = null;
@@ -1478,6 +1957,17 @@ export class Adegan3D {
         if (next && this.cb.onHoverWilayah) this.cb.onHoverWilayah(next);
         this._updateGravityArcs(next || this.selectedWilayah);
       }
+    } else if (this.isKecDetail) {
+      const hits = this.raycaster.intersectObjects(this.kecMeshes, false);
+      const hitMesh = hits.length ? hits[0].object : null;
+      const next = hitMesh ? hitMesh.userData.kec.id : null;
+      if (next !== this.hoveredKec) {
+        this.hoveredKec = next;
+        this.canvas.style.cursor = next ? 'pointer' : 'grab';
+        for (const m of this.kecMeshes) this._refreshKecState(m);
+      }
+      if (hitMesh) this._showKecTip(hitMesh);
+      else this._hideTip();
     } else {
       const hits = this.raycaster.intersectObjects(this.fasMeshes, false);
       const hitObj = hits.length ? hits[0].object : null;
@@ -1500,6 +1990,13 @@ export class Adegan3D {
       if (hits.length) {
         const w = hits[0].object.userData.wilayah;
         if (this.cb.onDrillDownWilayah) this.cb.onDrillDownWilayah(w);
+      }
+    } else if (this.isKecDetail) {
+      const hits = this.raycaster.intersectObjects(this.kecMeshes, false);
+      if (hits.length) {
+        const kec = hits[0].object.userData.kec;
+        this.selectKecamatan(kec.id);
+        if (this.cb.onSelectKecamatan) this.cb.onSelectKecamatan(kec);
       }
     } else {
       const hits = this.raycaster.intersectObjects(this.fasMeshes, false);
@@ -1555,6 +2052,11 @@ export class Adegan3D {
       else if (this.mapMetric === 'prioritas') valTxt = `P${activeW.prioritas} · ${activeW.kepadatan.toLocaleString('id-ID')}/km²`;
       else if (this.mapMetric === 'klassen') valTxt = `K${activeW.klassen} · Rp ${activeW.pdrb_kapita_jt.toFixed(1).replace('.', ',')} Jt`;
       else if (this.mapMetric === 'ipm') valTxt = `IPM ${activeW.ipm.toFixed(2).replace('.', ',')} · Miskin ${activeW.miskin_pct.toFixed(1).replace('.', ',')}%`;
+      else if (this.mapMetric === 'kepadatan' && activeW.demo) valTxt = `${Math.round(activeW.demo.kepadatan).toLocaleString('id-ID')} jiwa/km²`;
+      else if (this.mapMetric === 'laju' && activeW.demo) valTxt = `Laju +${activeW.demo.laju.toFixed(2).replace('.', ',')}% / thn`;
+      else if (this.mapMetric === 'rasio_jk' && activeW.demo) valTxt = `Rasio JK ${activeW.demo.rasio_jk.toFixed(1).replace('.', ',')}`;
+      else if (this.mapMetric === 'tpt' && activeW.demo) valTxt = `TPT ${activeW.demo.tpt.toFixed(2).replace('.', ',')}% · TPAK ${activeW.demo.tpak.toFixed(1).replace('.', ',')}%`;
+      else if (this.mapMetric === 'umk' && activeW.demo) valTxt = `UMK Rp ${activeW.demo.umk.toLocaleString('id-ID')}`;
       this.calloutEl.innerHTML = `${activeW.nama_lengkap || activeW.nama}<span>${valTxt}</span>`;
       this.calloutEl.style.left = `${pos.x}px`;
       this.calloutEl.style.top = `${pos.y}px`;
@@ -1607,27 +2109,33 @@ export class Adegan3D {
       const s = this.detailLayer.scale.x + (this.detailScaleGoal - this.detailLayer.scale.x) * camEase;
       this.detailLayer.scale.setScalar(s);
       this.detailLayer.position.multiplyScalar(1 - camEase);
-      for (const hit of this.fasMeshes) {
-        const u = hit.userData;
-        if (u.targetH !== undefined) {
-          u.plinth.scale.y += (u.targetH - u.plinth.scale.y) * meshEase;
+      if (this.isKecDetail) {
+        for (const m of this.kecMeshes) {
+          const u = m.userData;
+          m.scale.y += (u.targetScaleY - m.scale.y) * meshEase;
+          m.position.y += (u.targetY - m.position.y) * meshEase;
         }
-        // lift halus + bingkai sorot, hanya untuk fasilitas yang di-hover
-        const goal = u.fMeta.kode === this.hoveredFasilitas ? 1 : 0;
-        u.lift += (goal - u.lift) * (1 - Math.exp(-11 * dt));
-        u.bldg.position.y = 0.3 + u.lift * 0.9;
-        if (u.frame) {
-          u.frame.visible = u.lift > 0.02;
-          u.frame.material.opacity = u.lift * 0.85;
+      } else {
+        for (const hit of this.fasMeshes) {
+          const u = hit.userData;
+          if (u.targetH !== undefined) {
+            u.plinth.scale.y += (u.targetH - u.plinth.scale.y) * meshEase;
+          }
+          const goal = u.fMeta.kode === this.hoveredFasilitas ? 1 : 0;
+          u.lift += (goal - u.lift) * (1 - Math.exp(-11 * dt));
+          u.bldg.position.y = 0.3 + u.lift * 0.9;
+          if (u.frame) {
+            u.frame.visible = u.lift > 0.02;
+            u.frame.material.opacity = u.lift * 0.85;
+          }
         }
+        this.introT = REDUCED_MOTION ? 99 : (this.introT || 0) + dt;
+        this.fasMeshes.forEach((hit, i) => {
+          const t = THREE.MathUtils.clamp((this.introT - i * 0.09) / 0.55, 0, 1);
+          hit.userData.bldg.scale.setScalar(Math.max(0.001, easeOutBack(t)));
+        });
+        for (const fn of this.detailAnimators) fn(REDUCED_MOTION ? 0 : dt);
       }
-      // gedung muncul bergiliran
-      this.introT = REDUCED_MOTION ? 99 : (this.introT || 0) + dt;
-      this.fasMeshes.forEach((hit, i) => {
-        const t = THREE.MathUtils.clamp((this.introT - i * 0.09) / 0.55, 0, 1);
-        hit.userData.bldg.scale.setScalar(Math.max(0.001, easeOutBack(t)));
-      });
-      for (const fn of this.detailAnimators) fn(REDUCED_MOTION ? 0 : dt);
     }
 
     this.renderer.render(this.scene, this.camera);
