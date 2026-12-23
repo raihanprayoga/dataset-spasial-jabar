@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dataset Spasial Jawa Barat</title>
+  <meta name="description" content="Visualisasi 3D Dataset Spasial Jawa Barat: struktur ruang, sentralitas fasilitas SNI, RTRW, sosial-ekonomi, dan PDRB 27 kabupaten/kota." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231e3a5f'/%3E%3Cpath d='M7 22V13l5-4 5 4v9h-3v-5h-4v5H7zm12 0V11l6-3v14h-6z' fill='%23fff'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="gaya.css" />
+</head>
+<body>
+  <div id="panggung">
+    <canvas id="kanvas"></canvas>
+    <div id="label-layer" aria-hidden="true"></div>
+
+    <!-- LEVEL 1: JAWA BARAT (27 KABUPATEN/KOTA) -->
+    <section id="view-jabar" class="hud-layer">
+      <header class="hud-top">
+        <div class="title-block">
+          <h1>Dataset Spasial Jawa Barat</h1>
+          <p class="subtitle">
+            Struktur ruang, sentralitas fasilitas, sosial-ekonomi, dan perekonomian 27 kabupaten/kota.
+          </p>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="mode-toggle" role="group" aria-label="Mode analisis peta">
+            <button class="toggle-btn active" data-map-metric="skor">Sentralitas</button>
+            <button class="toggle-btn" data-map-metric="pemenuhan">Gap SNI</button>
+            <button class="toggle-btn" data-map-metric="rtrw">RTRW</button>
+            <button class="toggle-btn" data-map-metric="prioritas">Prioritas</button>
+            <button class="toggle-btn" data-map-metric="klassen">Klassen</button>
+            <button class="toggle-btn" data-map-metric="ipm">IPM</button>
+          </div>
+          <div class="kpi-group">
+            <div class="kpi-cell">
+              <span class="kpi-label">Lingkup Wilayah</span>
+              <strong class="kpi-val" id="kpi-wilayah">27 Kab/Kota</strong>
+              <span class="kpi-sub" id="kpi-penduduk">50,8 Juta Jiwa</span>
+            </div>
+            <div class="kpi-divider" aria-hidden="true"></div>
+            <div class="kpi-cell">
+              <span class="kpi-label">Rata-rata SNI</span>
+              <strong class="kpi-val" id="kpi-sni">—</strong>
+              <span class="kpi-sub">10 Fasilitas Utama</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="hud-mid">
+        <aside class="panel panel-left" id="panel-jabar-left">
+          <div class="panel-head">
+            <h2 id="left-list-title">Top 5 Pusat Pelayanan</h2>
+            <div class="head-actions">
+              <div class="mini-tabs" role="tablist" aria-label="Tampilan daftar wilayah">
+                <button class="mini-tab active" data-list-mode="top5">Top 5</button>
+                <button class="mini-tab" data-list-mode="all">27</button>
+              </div>
+              <button class="panel-hide-btn" data-toggle-side="left" title="Sembunyikan panel kiri">‹</button>
+            </div>
+          </div>
+          <div id="wilayah-search-wrap" class="search-wrap hidden">
+            <input id="wilayah-search" type="search" placeholder="Cari kabupaten/kota..." aria-label="Cari kabupaten atau kota" autocomplete="off" />
+          </div>
+          <ol id="list-top5" class="rank-list"></ol>
+
+          <div class="legend-box">
+            <div class="legend-title" id="legend-title">Hirarki Pusat Pelayanan</div>
+            <div class="legend-grid" id="legend-grid">
+              <span class="leg-item"><i class="dot orde-1"></i>Orde I</span>
+              <span class="leg-item"><i class="dot orde-2"></i>Orde II</span>
+              <span class="leg-item"><i class="dot orde-3"></i>Orde III</span>
+              <span class="leg-item"><i class="dot orde-4"></i>Orde IV</span>
+            </div>
+          </div>
+        </aside>
+
+        <aside class="panel panel-right" id="card-terpilih">
+          <div class="panel-head">
+            <div class="head-actions">
+              <span class="tag-orde" id="sel-orde">Orde I</span>
+              <span class="tag-rtrw" id="sel-rtrw">RTRW: PKN</span>
+            </div>
+            <button class="panel-hide-btn" data-toggle-side="right" title="Sembunyikan panel kanan">›</button>
+          </div>
+          <h2 id="sel-nama" class="sel-title">Kabupaten Bogor</h2>
+          <p class="sel-meta" id="sel-meta">—</p>
+
+          <div class="stat-grid">
+            <div class="stat-box">
+              <span class="stat-lbl">Indeks Sentralitas</span>
+              <strong class="stat-num" id="sel-skor">—</strong>
+              <span class="stat-sub" id="sel-rank">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-lbl">Pemenuhan SNI</span>
+              <strong class="stat-num" id="sel-sni">—</strong>
+              <span class="stat-sub" id="sel-defisit">—</span>
+            </div>
+          </div>
+
+          <div class="bar-wrap">
+            <div class="bar-head">
+              <span>Skala Kecukupan Fasilitas</span>
+              <span id="sel-bar-txt">100% ideal</span>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill" id="sel-bar-fill"></div>
+              <div class="bar-mark" title="Target Ideal SNI 100%"></div>
+            </div>
+          </div>
+
+          <div class="socio-grid" id="sel-socio"></div>
+
+          <div class="highlight-row" id="sel-highlight"></div>
+
+          <button id="btn-open-detail" class="btn-primary">
+            Lihat Detail Wilayah →
+          </button>
+        </aside>
+      </div>
+
+      <div class="hud-bottom-spacer"></div>
+    </section>
+
+    <!-- LEVEL 3: DETAIL KABUPATEN/KOTA TERISOLASI -->
+    <section id="view-detail" class="hud-layer hidden">
+      <header class="hud-top">
+        <div class="title-block">
+          <div class="badge-row">
+            <span class="tag-orde" id="det-orde">Orde I</span>
+            <span class="tag-rtrw" id="det-rtrw">RTRW: PKN</span>
+          </div>
+          <h1 id="det-nama">Kabupaten Bogor</h1>
+          <p class="subtitle" id="det-sub">—</p>
+        </div>
+
+        <div class="lens-tabs" role="tablist" aria-label="Lensa analisis fasilitas">
+          <button class="lens-btn active" data-lens="gap">Gap SNI</button>
+          <button class="lens-btn" data-lens="skor">Sentralitas</button>
+          <button class="lens-btn" data-lens="eksisting">Eksisting</button>
+          <button class="lens-btn" data-lens="rasio">Rasio / 100rb</button>
+        </div>
+      </header>
+
+      <div class="hud-mid">
+        <aside class="panel panel-left panel-diorama-list" id="panel-detail-left">
+          <div class="panel-head">
+            <h2>10 Fasilitas Publik</h2>
+            <div class="head-actions">
+              <span class="muted" id="det-lens-hint">Surplus / Defisit</span>
+              <button class="panel-hide-btn" data-toggle-side="left" title="Sembunyikan panel kiri">‹</button>
+            </div>
+          </div>
+          <ul id="list-fasilitas" class="fas-list"></ul>
+        </aside>
+
+        <aside class="panel panel-right" id="card-fasilitas">
+          <div class="panel-head">
+            <div class="head-actions">
+              <span class="pill pill-soft" id="fas-kat">Kesehatan</span>
+              <span class="status-badge" id="fas-status">Surplus</span>
+            </div>
+            <button class="panel-hide-btn" data-toggle-side="right" title="Sembunyikan panel kanan">›</button>
+          </div>
+          <h2 id="fas-nama" class="sel-title">Rumah Sakit</h2>
+          <p class="sel-meta" id="fas-sni-ref">—</p>
+
+          <div class="stat-grid">
+            <div class="stat-box">
+              <span class="stat-lbl">Eksisting</span>
+              <strong class="stat-num" id="fas-eks">—</strong>
+              <span class="stat-sub">unit tersedia</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-lbl">Kebutuhan SNI</span>
+              <strong class="stat-num" id="fas-butuh">—</strong>
+              <span class="stat-sub">unit ideal</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-lbl">Gap Fasilitas</span>
+              <strong class="stat-num" id="fas-gap">—</strong>
+              <span class="stat-sub" id="fas-pct">—</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-lbl">Skor Marshall</span>
+              <strong class="stat-num" id="fas-skor">—</strong>
+              <span class="stat-sub" id="fas-rasio">—</span>
+            </div>
+          </div>
+
+          <p class="fas-desc" id="fas-desc"></p>
+          <p class="lens-note" id="fas-note">
+            Klik simbol fasilitas pada peta wilayah atau daftar di kiri untuk melihat detail tiap jenis fasilitas.
+          </p>
+        </aside>
+      </div>
+
+      <div class="hud-bottom-spacer"></div>
+    </section>
+
+    <!-- EDGE REOPEN PILLS (APPEAR ONLY WHEN LEFT/RIGHT PANEL IS HIDDEN) -->
+    <button id="reopen-left" class="edge-reopen edge-reopen-left hidden" title="Tampilkan panel kiri">Daftar ›</button>
+    <button id="reopen-right" class="edge-reopen edge-reopen-right hidden" title="Tampilkan panel kanan">‹ Detail</button>
+
+    <!-- UNIFIED HIERARCHICAL BREADCRUMB & NAVIGATION BAR -->
+    <div class="bottom-dock">
+      <nav class="map-nav-bar" aria-label="Navigasi hierarki wilayah">
+        <button id="btn-back-level" class="nav-pill" disabled title="Kembali ke Jawa Barat">← Kembali</button>
+        <div id="breadcrumb" class="breadcrumb"></div>
+        <button id="btn-gravity-toggle" class="nav-pill active-pill" title="Tampilkan/sembunyikan busur interaksi Gravitasi 3D">Gravitasi: ON</button>
+        <button id="btn-pwk-modal" class="nav-pill" title="Buka Ringkasan Struktur Wilayah Jawa Barat">Ringkasan Spasial ↗</button>
+        <button id="btn-reset-root" class="nav-pill" disabled title="Kembalikan tampilan awal Jawa Barat">↺ Reset</button>
+      </nav>
+      <footer class="hud-foot">
+        <span id="foot-left">Drag untuk putar · Scroll untuk zoom · Klik wilayah untuk masuk ke level berikutnya</span>
+        <span id="foot-right">Sumber: BPS Jabar Dalam Angka 2026 &amp; Perda RTRW Prov. Jabar No. 9/2022</span>
+      </footer>
+    </div>
+    <!-- MODAL RINGKASAN STRUKTUR WILAYAH -->
+    <div id="pwk-modal" class="pwk-modal hidden" role="dialog" aria-modal="true" aria-labelledby="pwk-modal-title">
+      <div class="pwk-modal-card">
+        <div class="pwk-modal-head">
+          <div>
+            <h2 id="pwk-modal-title">Ringkasan Struktur Wilayah Jawa Barat</h2>
+            <p class="subtitle">Sintesis Skalogram Marshall, Rank-Size Rule (Zipf), Kesesuaian RTRW Perda 9/2022, Prioritas Intervensi &amp; Model Gravitasi.</p>
+          </div>
+          <button id="btn-close-pwk" class="nav-pill">Tutup ✕</button>
+        </div>
+
+        <div class="pwk-grid">
+          <div class="pwk-box pwk-box-wide">
+            <div class="panel-head">
+              <h3>Kurva Rank-Size Rule (Zipf) &amp; Indeks Primacy</h3>
+              <span class="muted" id="pwk-primacy-badge">—</span>
+            </div>
+            <div id="zipf-chart" class="zipf-chart"></div>
+            <p class="pwk-caption" id="pwk-zipf-note"></p>
+          </div>
+
+          <div class="pwk-box">
+            <h3>Kesesuaian RTRW (Perda 9/2022)</h3>
+            <div id="pwk-rtrw-bars" class="pwk-metrics"></div>
+          </div>
+
+          <div class="pwk-box">
+            <h3>Prioritas Intervensi Fasilitas</h3>
+            <div id="pwk-prio-bars" class="pwk-metrics"></div>
+          </div>
+
+          <div class="pwk-box pwk-box-wide">
+            <h3>Tipologi Klassen — Ekonomi Wilayah (PDRB 2025)</h3>
+            <div id="pwk-klassen-bars" class="pwk-metrics"></div>
+          </div>
+
+          <div class="pwk-box pwk-box-wide">
+            <h3>Top 5 Koridor Interaksi Gravitasi Terkuat (Model Reilly)</h3>
+            <ol id="pwk-corridors" class="pwk-corridor-list"></ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
