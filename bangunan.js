@@ -115,9 +115,14 @@ export function createBuilding(ikon, hexColor) {
       if (axis === 'z') {
         box(ww, wh, 0.16, o, y, fixed + dir * 0.04, mat, false);
         box(ww + 0.24, 0.09, 0.26, o, y - wh / 2 - 0.04, fixed + dir * 0.1, M.white, false);
+        box(ww + 0.12, 0.07, 0.2, o, y + wh / 2 + 0.035, fixed + dir * 0.07, M.white, false);
+        box(0.045, wh, 0.04, o, y, fixed + dir * 0.135, M.white, false);
+        box(ww, 0.045, 0.04, o, y + wh * 0.15, fixed + dir * 0.135, M.white, false);
       } else {
         box(0.16, wh, ww, fixed + dir * 0.04, y, o, mat, false);
         box(0.26, 0.09, ww + 0.24, fixed + dir * 0.1, y - wh / 2 - 0.04, o, M.white, false);
+        box(0.2, 0.07, ww + 0.12, fixed + dir * 0.07, y + wh / 2 + 0.035, o, M.white, false);
+        box(0.04, wh, 0.045, fixed + dir * 0.135, y, o, M.white, false);
       }
     }
   };
@@ -140,11 +145,29 @@ export function createBuilding(ikon, hexColor) {
     m.castShadow = true;
     m.receiveShadow = true;
     g.add(m);
+    // bubungan dan lisplang (anak atap, ikut rotasinya)
+    const trim = (tw, th, td, px, py, pz, rz = 0) => {
+      const t = new THREE.Mesh(boxGeo(tw, th, td), M.dark);
+      t.position.set(px, py, pz);
+      t.rotation.z = rz;
+      m.add(t);
+    };
+    trim(0.18, 0.12, dd + 0.06, 0, rise, 0);
+    const len = Math.hypot(hw, rise);
+    const ang = Math.atan2(rise, hw);
+    for (const end of [-dd / 2, dd / 2]) {
+      trim(len, 0.1, 0.08, -hw / 2, rise / 2, end, ang);
+      trim(len, 0.1, 0.08, hw / 2, rise / 2, end, -ang);
+    }
     return m;
   };
 
   const columnsX = (xs, z, h, r, mat, y0 = 0) => {
-    xs.forEach(x => cyl(r, r, h, 10, x, y0 + h / 2, z, mat));
+    xs.forEach(x => {
+      cyl(r, r, h, 14, x, y0 + h / 2, z, mat);
+      box(r * 2.8, 0.14, r * 2.8, x, y0 + 0.07, z, M.stone);
+      box(r * 2.8, 0.12, r * 2.8, x, y0 + h - 0.06, z, M.white);
+    });
   };
 
   const steps = (w, n, x, zFront, y0 = 0, rise = 0.2, run = 0.5) => {
@@ -219,12 +242,75 @@ export function createBuilding(ikon, hexColor) {
         const w = new THREE.Mesh(wg, M.dark);
         w.position.set(wx, 0.26, wz);
         a.add(w);
+        add(0.23, 0.2, 0.2, wx, 0.26, wz, M.metal);
       }
     }
+    for (const hx of [-0.4, 0.4]) add(0.2, 0.14, 0.05, hx, 0.68, 1.32, lampMat);
     a.position.set(x, 0, z);
     a.rotation.y = rotY;
     a.scale.setScalar(s);
     g.add(a);
+  };
+
+  // Animasi mandiri (jalan selama adegan terus dirender), tanpa mengubah adegan.js
+  const live = (mesh, fn) => {
+    mesh.onBeforeRender = () => fn(performance.now() / 1000);
+    return mesh;
+  };
+
+  const tree = (x, z, k = 1) => {
+    cyl(0.08 * k, 0.12 * k, 0.9 * k, 8, x, 0.45 * k, z, M.wood);
+    const crown = bush(x, 1.25 * k, z, 0.55 * k);
+    const top = new THREE.Mesh(new THREE.SphereGeometry(0.34 * k, 10, 8), M.leaf);
+    top.position.set(0.1 * k, 0.45 * k, 0);
+    top.castShadow = true;
+    crown.add(top);
+    live(crown, t => { crown.rotation.z = Math.sin(t * 1.3 + x * 2 + z) * 0.07; });
+  };
+
+  const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff1c2, emissive: 0xffc857, emissiveIntensity: 0.6 });
+  const lamp = (x, z) => {
+    cyl(0.035, 0.06, 1.8, 8, x, 0.9, z, M.dark);
+    box(0.26, 0.14, 0.26, x, 1.85, z, lampMat, false);
+    box(0.34, 0.05, 0.34, x, 1.95, z, M.dark, false);
+  };
+
+  const bench = (x, z) => {
+    box(1.1, 0.09, 0.36, x, 0.42, z, M.wood);
+    box(1.1, 0.3, 0.07, x, 0.66, z - 0.18, M.wood);
+    for (const dx of [-0.45, 0.45]) box(0.08, 0.4, 0.3, x + dx, 0.2, z, M.dark);
+  };
+
+  const acUnit = (x, y, z) => {
+    box(0.8, 0.45, 0.6, x, y + 0.23, z, M.metal);
+    const fan = cyl(0.22, 0.22, 0.04, 12, x, y + 0.48, z, M.dark, false);
+    const blade = new THREE.Mesh(boxGeo(0.38, 0.02, 0.06), M.white);
+    blade.position.y = 0.035;
+    fan.add(blade);
+    live(blade, t => { blade.rotation.y = t * 6; });
+  };
+
+  // pagar atap
+  const rail = (w, d, x, y, z) => {
+    for (const s of [-1, 1]) {
+      box(w, 0.06, 0.06, x, y + 0.4, z + s * d / 2, M.metal, false);
+      box(0.06, 0.06, d, x + s * w / 2, y + 0.4, z, M.metal, false);
+      for (let i = 0; i <= 6; i++) box(0.05, 0.4, 0.05, x - w / 2 + (w * i) / 6, y + 0.2, z + s * d / 2, M.metal, false);
+    }
+  };
+
+  const clock = (x, y, z) => {
+    const face = cyl(0.4, 0.4, 0.08, 24, x, y, z, M.white, false);
+    face.rotation.x = Math.PI / 2;
+    [[0.3, 0.035, 0.6], [0.2, 0.055, 0.05]].forEach(([len, w, speed]) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, y, z + 0.07);
+      const hand = new THREE.Mesh(boxGeo(w, len, 0.02), M.dark);
+      hand.position.y = len / 2;
+      pivot.add(hand);
+      g.add(pivot);
+      live(hand, t => { pivot.rotation.z = -t * speed; });
+    });
   };
 
   // =========================================================== RUMAH SAKIT
@@ -260,6 +346,10 @@ export function createBuilding(ikon, hexColor) {
     sign('RUMAH SAKIT', 3.6, 0.62, 0.2, 3.72, 3.93, '#ffffff', '#d94848');
     ambulance(-0.6, 2.2, 0, 0.95);
     ambulance(4.4, 2.8, -0.35, 0.9);
+    rail(6.0, 4.2, 0, 10.17, -1.6);
+    acUnit(0, 10.17, -0.6);
+    lamp(-3.0, 3.8); lamp(3.0, 3.8);
+    tree(-5.4, 2.4);
   };
 
   // ============================================================== PUSKESMAS
@@ -294,6 +384,9 @@ export function createBuilding(ikon, hexColor) {
     windowRow(1, 0, 1.8, -0.4, 'z', M.glass, 0.9, 1.0, 4.7);
     ambulance(-4.7, 2.7, 0.2, 0.9);
     bush(-3.3, 0.7, 2.7, 0.5);
+    bench(2.1, 2.2);
+    tree(5.5, 0.6, 0.9);
+    lamp(-2.3, 3.7); lamp(2.3, 3.7);
   };
 
   // ================================================================== KLINIK
@@ -321,6 +414,9 @@ export function createBuilding(ikon, hexColor) {
     });
     box(0.5, 0.6, 0.9, -3.35, 3.6, -0.8, M.stone);
     box(0.5, 0.6, 0.9, 3.35, 3.6, -0.8, M.stone);
+    bench(-2.4, 2.9);
+    lamp(3.0, 3.0);
+    tree(-5.0, -0.6); tree(5.0, -0.6);
   };
 
   // ================================================================== APOTEK
@@ -340,6 +436,9 @@ export function createBuilding(ikon, hexColor) {
     box(0.12, 0.5, 0.4, -4.95, 0.28, 1.8, M.dark);
     box(0.12, 0.5, 0.4, -3.85, 0.28, 1.8, M.dark);
     bush(4.6, 0.6, 2.3, 0.5);
+    acUnit(-1.8, 4.4, -1.8);
+    lamp(5.0, 1.6);
+    tree(-5.0, -0.8);
   };
 
   // =========================================================== SEKOLAH (SD/SMP)
@@ -381,6 +480,9 @@ export function createBuilding(ikon, hexColor) {
     hoop.rotation.x = Math.PI / 2;
     hoop.position.set(-4.3, 2.95, 3.6);
     g.add(hoop);
+    clock(4.1, H + 0.55, 1.68);
+    bench(4.2, 3.4);
+    tree(5.6, 2.6); tree(-5.6, 0.4, 0.9);
   };
 
   // ================================================================== SMA/SMK
@@ -409,6 +511,10 @@ export function createBuilding(ikon, hexColor) {
     box(0.15, 0.7, 0.15, 1.8, 8.95, 0.2, M.dark);
     sign('SMA / SMK', 4.0, 0.85, 0, 9.45, 0.24, '#3b82c4', '#ffffff');
     flagPole(4.2, 2.8, 6.6);
+    clock(0, 8.0, 0.2);
+    rail(5.4, 4.2, 0, 8.8, -2.0);
+    lamp(-3.0, 3.2); lamp(3.0, 3.2);
+    tree(-5.2, 2.2);
   };
 
   // ============================================================ PERGURUAN TINGGI
@@ -455,6 +561,18 @@ export function createBuilding(ikon, hexColor) {
     cyl(0.85, 0.85, 0.06, 24, 0, 0.43, 4.8, M.water, false);
     cyl(0.08, 0.1, 0.8, 8, 0, 0.8, 4.8, M.white);
     flagPole(-4.5, 3.6, 6.6);
+    for (let i = 0; i < 12; i++) {
+      const drop = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), M.water);
+      const a = (i / 12) * Math.PI * 2;
+      drop.position.set(0, 1.2, 4.8);
+      g.add(drop);
+      live(drop, t => {
+        const k = (t * 0.8 + (i % 3) / 3) % 1;
+        drop.position.set(Math.cos(a) * k * 0.7, 1.2 + 2.2 * k * (1 - k) - 0.7 * k * k, 4.8 + Math.sin(a) * k * 0.7);
+      });
+    }
+    lamp(-2.4, 4.4); lamp(2.4, 4.4);
+    tree(4.6, 2.8);
   };
 
   // ============================================================ KOPERASI / PASAR
@@ -486,6 +604,12 @@ export function createBuilding(ikon, hexColor) {
     box(0.6, 0.4, 0.9, -5.0, 0.5, 0.6, sack);
     box(0.6, 0.4, 0.9, -5.0, 0.9, 0.6, sack);
     box(0.6, 0.4, 0.9, -5.0, 0.5, 1.6, sack);
+    for (const x of [-2.7, -0.9, 0.9, 2.7]) {
+      const lantern = box(0.18, 0.24, 0.18, x, 3.15, 3.0, lampMat, false);
+      live(lantern, t => { lantern.rotation.z = Math.sin(t * 2 + x) * 0.15; });
+    }
+    lamp(5.2, 2.6);
+    tree(5.4, -1.0);
   };
 
   // ====================================================================== HOTEL
@@ -526,6 +650,12 @@ export function createBuilding(ikon, hexColor) {
     // papan HOTEL di atap
     box(3.8, 1.05, 0.2, -0.2, 11.75, -0.3, M.dark, false);
     sign('HOTEL', 3.5, 0.85, -0.2, 11.75, -0.17, '#c97a2b', '#ffffff');
+    const ripple = box(0.5, 0.02, 0.12, 4.1, 3.01, -0.5, M.white, false);
+    live(ripple, t => { ripple.position.z = -0.5 + Math.sin(t * 0.9) * 1.2; });
+    rail(6.4, 3.6, -0.2, 11.22, -1.0);
+    acUnit(1.9, 11.22, -2.0);
+    lamp(-3.6, 3.6); lamp(3.4, 3.6);
+    tree(-5.4, 2.8); tree(5.4, 2.8);
   };
 
   switch (ikon) {

@@ -1,13 +1,14 @@
 import * as THREE from './vendor/three/three.module.min.js';
 import { createBuilding } from './bangunan.js';
+import { createSectorModel } from './sektor3d.js';
 
 const nf = new Intl.NumberFormat('id-ID');
 
 const ORDE_COLORS = {
-  1: 0x1e3a5f, // Slate Navy (Deep)
-  2: 0x3c6491, // Steel Blue
-  3: 0x6f94ba, // Muted Blue
-  4: 0xb0c5db  // Mist Blue
+  1: 0x122b49, // Deep Midnight Navy
+  2: 0x326396, // Royal Slate Blue
+  3: 0x8bb2d6, // Crisp Sky Blue
+  4: 0xe8f0f8  // Near-White Ice Blue
 };
 
 function parseRing2D(ringStr) {
@@ -356,6 +357,8 @@ export class Adegan3D {
     this.detailLayer.visible = false;
     this.detailCache = new Map();
     this.demoDetailCache = new Map();
+    this.ekoDetailCache = new Map();
+    this.permDetailCache = new Map();
     this.detailScaleGoal = 1.0;
     this.isDemoTheme = false;
     this.isKecDetail = false;
@@ -512,40 +515,61 @@ export class Adegan3D {
   _showTip(hitObj) {
     if (!this.tipEl) return;
     const { fMeta, stat } = hitObj.userData;
-    const key = `${fMeta.kode}|${hitObj.userData.isDemo ? 'demo' : this.detailLens}`;
+    const key = `${fMeta.kode}|${hitObj.userData.isDemo ? 'demo' : hitObj.userData.isEko ? 'eko' : this.detailLens}`;
     if (key !== this.tipKey) {
       this.tipKey = key;
-      if (hitObj.userData.isDemo) {
+      if (hitObj.userData.isEko) {
+        const es = hitObj.userData.ekoStat;
+        this.tipEl.innerHTML = `
+          <div class="tip-head"><strong>${fMeta.nama}</strong><span class="tip-badge">${es.basis ? 'Basis' : 'Non-Basis'}</span></div>
+          <div class="tip-grid">
+            <div class="tip-cell"><span>PDRB 2025</span><b>Rp ${es.adhbT} T</b></div>
+            <div class="tip-cell"><span>Kontribusi</span><b>${es.pct}%</b></div>
+            <div class="tip-cell"><span>LQ</span><b>${es.lq}</b></div>
+          </div>`;
+      } else if (hitObj.userData.isDemo) {
         const dStat = hitObj.userData.demoStat;
-        this.tipEl.innerHTML =
-          `<strong>${fMeta.nama}</strong>` +
-          `<span class="tip-cat"><i style="background:${fMeta.warna}"></i>${fMeta.kategori}</span>` +
-          `<span class="tip-row">${dStat.valLabel} <b>${dStat.valText}</b></span>` +
-          `<span class="tip-row ${dStat.good ? 'ok' : ''}">${dStat.vsText}</span>` +
-          `<em>Klik untuk detail</em>`;
+        this.tipEl.innerHTML = `
+          <div class="tip-head"><strong>${fMeta.nama}</strong><span class="tip-badge">${fMeta.kategori}</span></div>
+          <div class="tip-grid" style="grid-template-columns:1fr 1fr">
+            <div class="tip-cell"><span>${dStat.valLabel}</span><b>${dStat.valText}</b></div>
+            <div class="tip-cell"><span>Posisi</span><b>${dStat.vsText}</b></div>
+          </div>`;
       } else {
         const ok = stat.gap >= 0;
-        const gap = `${stat.gap >= 0 ? '+' : ''}${nf.format(stat.gap)}`;
-        this.tipEl.innerHTML =
-          `<strong>${fMeta.nama}</strong>` +
-          `<span class="tip-cat"><i style="background:${fMeta.warna}"></i>${fMeta.kategori}</span>` +
-          `<span class="tip-row">Eksisting <b>${nf.format(stat.n)}</b> · Butuh <b>${nf.format(stat.butuh)}</b></span>` +
-          `<span class="tip-row ${ok ? 'ok' : 'bad'}">${ok ? 'Memenuhi' : 'Defisit'} SNI (${gap})</span>` +
-          `<em>Klik untuk detail</em>`;
+        const gap = stat.gap < 0 ? `-${nf.format(Math.abs(stat.gap))}` : nf.format(stat.gap);
+        this.tipEl.innerHTML = `
+          <div class="tip-head"><strong>${fMeta.nama}</strong><span class="tip-badge ${ok ? '' : 'bad'}">${ok ? 'Surplus SNI' : 'Defisit SNI'}</span></div>
+          <div class="tip-grid">
+            <div class="tip-cell"><span>Eksisting</span><b>${nf.format(stat.n)}</b></div>
+            <div class="tip-cell"><span>Butuh SNI</span><b>${nf.format(stat.butuh)}</b></div>
+            <div class="tip-cell"><span>Gap</span><b class="${ok ? '' : 'bad'}">${gap}</b></div>
+          </div>`;
       }
     }
-    const cw = this.canvas.clientWidth;
-    const tw = this.tipEl.offsetWidth || 220;
-    const th = this.tipEl.offsetHeight || 110;
-    let x = this.pointerPx.x + 18;
-    let y = this.pointerPx.y + 20;
-    if (x + tw > cw - 8) x = this.pointerPx.x - tw - 18;
-    if (y + th > this.canvas.clientHeight - 8) y = this.pointerPx.y - th - 14;
-    this.tipEl.style.transform = `translate(${Math.max(8, x)}px, ${Math.max(8, y)}px)`;
+    this.tipTargetObj = hitObj.userData.bldg || hitObj.parent || hitObj;
+    this._positionTipAboveTarget();
     this.tipEl.classList.add('show');
   }
 
+  _positionTipAboveTarget() {
+    if (!this.tipEl || !this.tipTargetObj) return;
+    const box = new THREE.Box3().setFromObject(this.tipTargetObj);
+    if (box.isEmpty()) return;
+    const v = new THREE.Vector3();
+    box.getCenter(v);
+    v.y = box.max.y + 1.4;
+    v.project(this.camera);
+    const cw = this.canvas.clientWidth;
+    const ch = this.canvas.clientHeight;
+    const px = Math.max(150, Math.min(cw - 150, (v.x * 0.5 + 0.5) * cw));
+    const py = Math.max(108, Math.min(ch - 92, (-v.y * 0.5 + 0.5) * ch));
+    this.tipEl.style.left = `${px.toFixed(1)}px`;
+    this.tipEl.style.top = `${py.toFixed(1)}px`;
+  }
+
   _hideTip() {
+    this.tipTargetObj = null;
     if (this.tipEl) this.tipEl.classList.remove('show');
   }
 
@@ -663,6 +687,7 @@ export class Adegan3D {
     while (this.kabkotaLayer.children.length) this.kabkotaLayer.remove(this.kabkotaLayer.children[0]);
     this.wilayahMeshes = [];
     this.pinSprites = [];
+    this.sectorSprites = [];
     this.capitalMarkers = [];
     this.kabkotaLayer.add(this.gravityGroup);
 
@@ -760,16 +785,90 @@ export class Adegan3D {
         this.capitalMarkers.push(capGrp);
       }
 
+      // Attach crisp 3D sector icon badge (visible in Sektor Dominan mode)
+      if (w.eko && w.eko.dom_kode) {
+        const sBadge = this._createSectorIconSprite(w.eko.dom_kode);
+        sBadge.position.set(w.cx, hSkor + 4.4, w.cy);
+        sBadge.visible = false;
+        sBadge.userData = { wilayah: w, mesh };
+        this.kabkotaLayer.add(sBadge);
+        this.sectorSprites.push(sBadge);
+      }
+
       // Attach crisp 3D rank badge (1–5) directly onto the top of Top 5 polygons (zero DOM drag lag!)
       if (w.peringkat <= 5) {
         const badge = this._createRankSprite(w.peringkat);
         badge.position.set(w.cx, hSkor + 4.8, w.cy);
-        badge.userData = { wilayah: w, mesh };
+        badge.userData = { rank: w.peringkat, wilayah: w, mesh };
         this.kabkotaLayer.add(badge);
-        this.pinSprites = this.pinSprites || [];
         this.pinSprites.push(badge);
       }
     }
+  }
+
+  _createSectorIconSprite(kode) {
+    const size = 128;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const bg = kode === 'C' ? '#122b49' : kode === 'G' ? '#326396' : kode === 'A' ? '#4f7fa8' : '#7395b8';
+
+    ctx.beginPath();
+    ctx.arc(64, 64, 48, 0, Math.PI * 2);
+    ctx.fillStyle = bg;
+    ctx.fill();
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    if (kode === 'C') {
+      // Factory icon (sawtooth roof + chimney)
+      ctx.fillRect(36, 58, 56, 30);
+      ctx.beginPath();
+      ctx.moveTo(36, 58); ctx.lineTo(52, 46); ctx.lineTo(52, 58);
+      ctx.lineTo(68, 46); ctx.lineTo(68, 58);
+      ctx.lineTo(82, 46); ctx.lineTo(82, 58);
+      ctx.closePath(); ctx.fill();
+      ctx.fillRect(76, 32, 12, 26);
+    } else if (kode === 'G') {
+      // Storefront / shop icon
+      ctx.beginPath();
+      ctx.moveTo(34, 54); ctx.lineTo(42, 38); ctx.lineTo(86, 38); ctx.lineTo(94, 54);
+      ctx.closePath(); ctx.fill();
+      ctx.fillRect(40, 58, 48, 30);
+      ctx.fillStyle = bg;
+      ctx.fillRect(58, 68, 12, 20);
+    } else if (kode === 'A') {
+      // Leaf / agriculture icon
+      ctx.beginPath();
+      ctx.moveTo(42, 86);
+      ctx.quadraticCurveTo(38, 42, 86, 38);
+      ctx.quadraticCurveTo(88, 82, 42, 86);
+      ctx.fill();
+      ctx.strokeStyle = bg;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(44, 84); ctx.lineTo(74, 52); ctx.stroke();
+    } else {
+      // Services / office building icon
+      ctx.fillRect(42, 36, 44, 52);
+      ctx.fillStyle = bg;
+      for (let r = 0; r < 3; r++) {
+        for (let col = 0; col < 2; col++) {
+          ctx.fillRect(50 + col * 18, 44 + r * 13, 10, 7);
+        }
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(9.2, 9.2, 1);
+    sp.renderOrder = 10;
+    return sp;
   }
 
   _createRankSprite(num) {
@@ -895,8 +994,20 @@ export class Adegan3D {
     const isLand = makeLandTest(w.rings, rawCx, rawCz, normScale);
     const landGrid = buildLandGrid(isLand);
 
-    // 1. Jalan berkelok di atas daratan (instant via O(1) landGrid!)
-    const roads = this._buildRoadNetwork(root, landGrid, worldPts, surfaceY);
+    // 1. Jalan berkelok di atas daratan — geser titik ruas ke depan bangunan agar base tidak menutupi jalan!
+    const roadPts = worldPts.map((p) => {
+      const cands = [
+        { x: p.x, z: p.z + 5.6 },
+        { x: p.x, z: p.z - 5.6 },
+        { x: p.x + 5.6, z: p.z },
+        { x: p.x - 5.6, z: p.z }
+      ];
+      return cands.find(c =>
+        landGrid.fastIsLand(c.x, c.z) &&
+        worldPts.every(o => Math.hypot(c.x - o.x, c.z - o.z) > 4.6)
+      ) || p;
+    });
+    const roads = this._buildRoadNetwork(root, landGrid, roadPts, surfaceY);
 
     // 2. Mobil & motor yang berkeliling di jaringan jalan
     this._addAnimatedVehicles(root, roads, surfaceY + 0.14, animators);
@@ -947,36 +1058,25 @@ export class Adegan3D {
       group.position.set(wx, surfaceY, wz);
       group.scale.setScalar(siteScale);
 
-      // Sleek rounded cylindrical data-gauge pillar standing beside the building (ONLY this carries diagram color!)
-      const plinthGeo = new THREE.CylinderGeometry(0.72, 0.78, 1, 16);
-      plinthGeo.translate(0, 0.5, 0);
-      const plinthMat = new THREE.MeshStandardMaterial({ color: 0x2a9d6f, roughness: 0.38, metalness: 0.08 });
+      // Sleek minimalist flat architectural accent bar tucked cleanly at front edge
+      const plinthGeo = new THREE.BoxGeometry(1, 0.14, 0.32);
+      const plinthMat = new THREE.MeshStandardMaterial({ color: 0x2a9d6f, roughness: 0.35, metalness: 0.08 });
       const plinth = new THREE.Mesh(plinthGeo, plinthMat);
-      plinth.position.set(5.4, 0.32, 3.2);
-      plinth.scale.y = 0.1;
-      plinth.castShadow = true;
+      plinth.position.set(0, 0.28, 3.85);
+      plinth.scale.x = 0.1;
       group.add(plinth);
+      const sniRing = null;
 
-      // Clean gauge base ring & subtle 100%-SNI reference ring
-      const gaugeBase = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.24, 16), stoneTrimMat);
-      gaugeBase.position.set(5.4, 0.2, 3.2);
-      group.add(gaugeBase);
-
-      const sniRing = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.06, 8, 24), sniTickMat);
-      sniRing.rotation.x = Math.PI / 2;
-      sniRing.position.set(5.4, 0.32 + 1.2 + (100 / 160) * 8.2, 3.2); // exact 100% SNI mark
-      group.add(sniRing);
-
-      // Neutral architectural stone pad (NO loud diagram colors on the ground!)
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.26, 9.4), stonePadMat);
-      pad.position.set(0.6, 0.13, 0);
+      // Compact neutral architectural stone pad (never clips nearby roads)
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.24, 7.6), stonePadMat);
+      pad.position.set(0, 0.12, 0);
       pad.receiveShadow = true;
       group.add(pad);
 
       // Detailed miniature building + thin architectural terrace collar
       const bldg = new THREE.Group();
-      const terrace = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.38, 8.4), collarMat);
-      terrace.position.y = 0.19;
+      const terrace = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.34, 6.8), collarMat);
+      terrace.position.y = 0.17;
       terrace.receiveShadow = true;
       bldg.add(terrace);
 
@@ -984,9 +1084,6 @@ export class Adegan3D {
       archModel.scale.setScalar(0.72);
       archModel.position.y = 0.36;
       bldg.add(archModel);
-
-      // 2 tiny animated people strolling near the building plaza
-      this._addStrollingPeople(bldg, idx, animators);
 
       const flags = [], beacons = [];
       archModel.traverse(o => {
@@ -1082,16 +1179,20 @@ export class Adegan3D {
 
   _addAnimatedVehicles(root, roads, y, animators) {
     if (!roads.length) return;
-    const colors = [0xe65b50, 0xf2b705, 0x3b82c4, 0xfbf8f2, 0x2a9d6f, 0x7b61ff];
-    const tyre = new THREE.MeshStandardMaterial({ color: 0x1d232c, roughness: 0.8 });
-    const glass = new THREE.MeshStandardMaterial({ color: 0x2a3748, roughness: 0.3 });
-    const lamp = new THREE.MeshBasicMaterial({ color: 0xfff1b0 });
+    const colors = [0xe65b50, 0xf2b705, 0x3b82c4, 0xfbf8f2, 0x2a9d6f, 0x1e3a5f, 0xd97742, 0x4c7ca8];
+    const tyre = new THREE.MeshStandardMaterial({ color: 0x1b212a, roughness: 0.85 });
+    const rim = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.5 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x26384d, roughness: 0.2, metalness: 0.3 });
+    const bumper = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65 });
+    const cargoMat = new THREE.MeshStandardMaterial({ color: 0xf4f6f9, roughness: 0.6, metalness: 0.05 });
+    const lamp = new THREE.MeshBasicMaterial({ color: 0xfff3b8 });
+    const tail = new THREE.MeshBasicMaterial({ color: 0xe63946 });
     const longest = roads.slice().sort((a, b) => b.len - a.len);
 
-    for (let i = 0; i < 7; i++) {
-      const motor = i % 3 === 2;
+    for (let i = 0; i < 8; i++) {
+      const kind = i % 4 === 0 ? 'truck' : i % 4 === 1 ? 'car' : i % 4 === 2 ? 'motor' : 'bus';
       const car = new THREE.Group();
-      const paint = new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.4 });
+      const paint = new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.38, metalness: 0.12 });
       const box = (w, h, d, x, by, z, mat) => {
         const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
         m.position.set(x, by, z);
@@ -1099,25 +1200,54 @@ export class Adegan3D {
         car.add(m);
       };
       const wheels = [];
-      const wheel = (x, z) => {
-        const g = new THREE.CylinderGeometry(0.24, 0.24, 0.18, 8);
+      const wheel = (x, z, r = 0.23) => {
+        const grp = new THREE.Group();
+        const g = new THREE.CylinderGeometry(r, r, 0.17, 10);
         g.rotateZ(Math.PI / 2);
-        const m = new THREE.Mesh(g, tyre);
-        m.position.set(x, 0.24, z);
-        car.add(m);
-        wheels.push(m);
+        grp.add(new THREE.Mesh(g, tyre));
+        const h = new THREE.CylinderGeometry(r * 0.52, r * 0.52, 0.19, 8);
+        h.rotateZ(Math.PI / 2);
+        grp.add(new THREE.Mesh(h, rim));
+        grp.position.set(x, r, z);
+        car.add(grp);
+        wheels.push(grp);
       };
-      if (motor) {
-        box(0.28, 0.3, 1.1, 0, 0.42, 0, paint);
-        box(0.36, 0.55, 0.3, 0, 0.85, -0.1, glass);
-        box(0.34, 0.3, 0.34, 0, 1.25, -0.05, paint);
-        wheel(0, 0.55); wheel(0, -0.55);
+
+      if (kind === 'truck') {
+        // Detailed cargo truck (cab + windshield + cargo box + 6 wheels + headlights & taillights)
+        box(1.08, 0.92, 1.75, 0, 0.78, -0.45, cargoMat);
+        box(1.1, 0.1, 1.78, 0, 1.24, -0.45, paint);
+        box(1.0, 0.72, 0.78, 0, 0.64, 0.85, paint);
+        box(0.88, 0.34, 0.08, 0, 0.76, 1.24, glass);
+        box(1.02, 0.14, 0.12, 0, 0.32, 1.24, bumper);
+        for (const x of [-0.54, 0.54]) { wheel(x, 0.85, 0.25); wheel(x, -0.25, 0.25); wheel(x, -0.95, 0.25); }
+        for (const x of [-0.34, 0.34]) { box(0.2, 0.14, 0.05, x, 0.45, 1.26, lamp); box(0.2, 0.12, 0.05, x, 0.42, -1.34, tail); }
+      } else if (kind === 'bus') {
+        // Sleek commuter bus / minibus
+        box(1.06, 0.88, 2.45, 0, 0.68, 0, paint);
+        box(1.08, 0.36, 2.25, 0, 0.84, 0.05, glass);
+        box(0.72, 0.12, 1.2, 0, 1.18, -0.1, cargoMat);
+        box(1.08, 0.14, 0.1, 0, 0.28, 1.22, bumper);
+        for (const x of [-0.52, 0.52]) { wheel(x, 0.78, 0.24); wheel(x, -0.78, 0.24); }
+        for (const x of [-0.34, 0.34]) { box(0.2, 0.14, 0.05, x, 0.42, 1.24, lamp); box(0.2, 0.14, 0.05, x, 0.44, -1.24, tail); }
+      } else if (kind === 'motor') {
+        // Detailed motorcycle + rider with helmet
+        box(0.24, 0.28, 1.12, 0, 0.4, 0, paint);
+        box(0.56, 0.06, 0.08, 0, 0.72, 0.36, bumper);
+        box(0.18, 0.18, 0.06, 0, 0.66, 0.56, lamp);
+        box(0.14, 0.1, 0.05, 0, 0.52, -0.56, tail);
+        box(0.36, 0.5, 0.3, 0, 0.82, -0.08, glass);
+        box(0.3, 0.3, 0.32, 0, 1.2, -0.02, paint);
+        wheel(0, 0.46, 0.22); wheel(0, -0.46, 0.22);
       } else {
-        box(0.95, 0.45, 1.85, 0, 0.5, 0, paint);
-        box(0.84, 0.4, 0.95, 0, 0.92, -0.12, glass);
-        box(0.86, 0.08, 0.8, 0, 1.15, -0.12, paint);
-        for (const x of [-0.48, 0.48]) for (const z of [-0.6, 0.6]) wheel(x, z);
-        for (const x of [-0.28, 0.28]) box(0.18, 0.14, 0.05, x, 0.52, 0.94, lamp);
+        // Detailed sedan / SUV
+        box(1.0, 0.42, 1.92, 0, 0.46, 0, paint);
+        box(1.02, 0.12, 0.12, 0, 0.28, 0.96, bumper);
+        box(1.02, 0.12, 0.12, 0, 0.28, -0.96, bumper);
+        box(0.86, 0.38, 1.05, 0, 0.84, -0.1, glass);
+        box(0.82, 0.08, 0.88, 0, 1.06, -0.1, paint);
+        for (const x of [-0.5, 0.5]) { wheel(x, 0.6, 0.22); wheel(x, -0.6, 0.22); }
+        for (const x of [-0.3, 0.3]) { box(0.2, 0.13, 0.05, x, 0.48, 0.97, lamp); box(0.2, 0.12, 0.05, x, 0.48, -0.97, tail); }
       }
       root.add(car);
 
@@ -1125,7 +1255,7 @@ export class Adegan3D {
       let dir = i % 2 ? -1 : 1;
       let s = road.len * ((i * 0.37) % 1);
       let heading = null;
-      const speed = (motor ? 6.5 : 5) + (i % 3) * 0.6;
+      const speed = (kind === 'motor' ? 6.6 : kind === 'car' ? 5.4 : 4.2) + (i % 3) * 0.45;
       animators.push((dt) => {
         s += speed * dt;
         while (s > road.len) {
@@ -1270,7 +1400,7 @@ export class Adegan3D {
 
     // Keep consistent North-up orientation (theta = 0)
     this.camGoalTarget.set(0, 0, 0);
-    this.orbitGoal = { theta: this.northTheta, phi: 0.74, radius: this._getRadiusForSpan(330, 340) };
+    this.orbitGoal = { theta: this.northTheta, phi: 0.74, radius: this._getRadiusForSpan(345, 365) };
   }
 
   showKabKotaDemoDetail(w) {
@@ -1594,7 +1724,7 @@ export class Adegan3D {
     const hasPop = kecList.some(k => k.penduduk > 0);
     const maxMetric = Math.max(...kecList.map(k => hasPop ? (k.kepadatan || k.penduduk || 1) : (k.luas_km2 || 1)), 1);
     const totalLuas = Math.max(0.1, kecList.reduce((s, k) => s + (k.luas_km2 || 0), 0));
-    const palette = [0x1e3a5f, 0x3c6491, 0x6f94ba, 0xa8bfd6];
+    const palette = [0x122b49, 0x326396, 0x8bb2d6, 0xe8f0f8];
 
     const kecGroup = new THREE.Group();
     kecGroup.position.set(-rawCx * normScale, 0, rawCy * normScale);
@@ -1672,7 +1802,8 @@ export class Adegan3D {
     const u = mesh.userData;
     const isSel = this.selectedKec === u.kec.id;
     const isHov = this.hoveredKec === u.kec.id;
-    u.targetY = isSel ? (isHov ? 3.2 : 2.2) : (isHov ? 1.8 : 0);
+    u.targetY = 0;
+    u.liftScale = isSel ? (isHov ? 2.8 : 2.0) : (isHov ? 1.5 : 0);
     const c = u.baseColor.clone();
     if (isSel) c.offsetHSL(0, 0.08, 0.12);
     else if (isHov) c.offsetHSL(0, 0.04, 0.08);
@@ -1689,24 +1820,690 @@ export class Adegan3D {
       this.tipKey = key;
       const share = ((kec.luas_km2 / totalLuas) * 100).toFixed(1).replace('.', ',');
       const luasTxt = kec.luas_km2.toFixed(1).replace('.', ',');
-      const popLine = kec.penduduk
-        ? `<span class="tip-row ok">Penduduk <b>${nf.format(kec.penduduk)} jiwa</b> (${nf.format(Math.round(kec.kepadatan || 0))}/km²)</span>`
-        : `<span class="tip-row">Penduduk kecamatan: <b>siap diisi (CSV)</b></span>`;
-      this.tipEl.innerHTML =
-        `<strong>Kec. ${kec.nama}</strong>` +
-        `<span class="tip-row">Luas <b>${luasTxt} km²</b> (${share}% wilayah)</span>` +
-        popLine +
-        `<em>Klik untuk detail kecamatan</em>`;
+      const popTxt = kec.penduduk ? `${nf.format(kec.penduduk)}` : '—';
+      const kepTxt = kec.kepadatan ? `${nf.format(Math.round(kec.kepadatan))}/km²` : '—';
+      this.tipEl.innerHTML = `
+        <div class="tip-head"><strong>Kec. ${kec.nama}</strong><span class="tip-badge">${share}% luas</span></div>
+        <div class="tip-grid">
+          <div class="tip-cell"><span>Penduduk</span><b>${popTxt}</b></div>
+          <div class="tip-cell"><span>Kepadatan</span><b>${kepTxt}</b></div>
+          <div class="tip-cell"><span>Luas</span><b>${luasTxt} km²</b></div>
+        </div>`;
     }
-    const cw = this.canvas.clientWidth;
-    const tw = this.tipEl.offsetWidth || 220;
-    const th = this.tipEl.offsetHeight || 100;
-    let x = this.pointerPx.x + 18;
-    let y = this.pointerPx.y + 20;
-    if (x + tw > cw - 8) x = this.pointerPx.x - tw - 18;
-    if (y + th > this.canvas.clientHeight - 8) y = this.pointerPx.y - th - 14;
-    this.tipEl.style.transform = `translate(${Math.max(8, x)}px, ${Math.max(8, y)}px)`;
+    this.tipTargetObj = mesh;
+    this._positionTipAboveTarget();
     this.tipEl.classList.add('show');
+  }
+
+  showKabKotaEkoDetail(w) {
+    this.level = 2;
+    this.isKecDetail = false;
+    this.selectedWilayah = w;
+    this.hoveredWilayah = null;
+    this.hoveredFasilitas = null;
+    this.hoveredKec = null;
+    this._hideTip();
+
+    this.kabkotaLayer.visible = false;
+    this.detailLayer.visible = true;
+    this.labelLayer.style.display = 'none';
+
+    this._buildEkoDetailLayer(w);
+
+    this.detailLayer.scale.setScalar(0.76);
+    this.detailLayer.position.set(THREE.MathUtils.clamp(w.cx * 0.18, -22, 22), -4, THREE.MathUtils.clamp(w.cy * 0.18, -16, 16));
+    this.detailScaleGoal = 1.0;
+
+    this.camGoalTarget.set(0, 6, 0);
+    this.orbitGoal = { theta: this.northTheta, phi: 0.78, radius: this._getRadiusForSpan(158, 170) };
+  }
+
+  _buildEkoDetailLayer(w) {
+    while (this.detailLayer.children.length) this.detailLayer.remove(this.detailLayer.children[0]);
+    this.kecMeshes = [];
+
+    if (this.ekoDetailCache.has(w.kode)) {
+      const cached = this.ekoDetailCache.get(w.kode);
+      this.detailLayer.add(cached.root);
+      this.fasMeshes = cached.fasMeshes;
+      this.detailAnimators = cached.animators;
+      for (const hit of this.fasMeshes) hit.userData.plinth.scale.y = 0.1;
+      this.introT = 0;
+      if (this.fasMeshes.length) this.selectFasilitas(this.fasMeshes[0].userData.fMeta.kode);
+      return;
+    }
+
+    const root = new THREE.Group();
+    const fasMeshes = [];
+    const animators = [];
+    const eko = w.eko || {};
+    const sekMetaMap = new Map((this.data.sektor || []).map(s => [s.kode, s]));
+
+    // Build isolated North-up Kab/Kota slab
+    const shapes = [];
+    for (const ringObj of w.rings) {
+      const outerStr = typeof ringObj === 'string' ? ringObj : ringObj.outer;
+      const pts = parseRing2D(outerStr);
+      if (pts.length >= 3) {
+        const shape = new THREE.Shape(pts);
+        if (ringObj.holes && ringObj.holes.length) {
+          for (const holeStr of ringObj.holes) {
+            const hPts = parseRing2D(holeStr);
+            if (hPts.length >= 3) shape.holes.push(new THREE.Path(hPts));
+          }
+        }
+        shapes.push(shape);
+      }
+    }
+
+    const rawGeo = new THREE.ExtrudeGeometry(shapes, {
+      depth: 1, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.12, bevelSegments: 2
+    });
+    rawGeo.rotateX(-Math.PI / 2);
+    rawGeo.computeBoundingBox();
+
+    const box = rawGeo.boundingBox;
+    const rawCx = (box.min.x + box.max.x) * 0.5;
+    const rawCz = (box.min.z + box.max.z) * 0.5;
+    const rawSpan = Math.max(box.max.x - box.min.x, box.max.z - box.min.z, 1);
+    const normScale = 96 / rawSpan;
+
+    const disc = new THREE.Mesh(
+      new THREE.CylinderGeometry(64, 67, 2.4, 64),
+      new THREE.MeshStandardMaterial({ color: 0xe6e4de, roughness: 0.9, metalness: 0.03 })
+    );
+    disc.position.y = -1.4;
+    disc.receiveShadow = true;
+    root.add(disc);
+
+    const slabH = 5.2;
+    const landMesh = new THREE.Mesh(
+      rawGeo,
+      new THREE.MeshStandardMaterial({ color: 0xdfe6ee, roughness: 0.72, metalness: 0.04 })
+    );
+    landMesh.position.set(-rawCx * normScale, 0, -rawCz * normScale);
+    landMesh.scale.set(normScale, slabH, normScale);
+    landMesh.castShadow = true;
+    landMesh.receiveShadow = true;
+    this._addPerimeterStroke(landMesh, w.rings, 1.065, 0.96);
+    root.add(landMesh);
+
+    // Top 8 sectors (proportional pad radius & scale to % PDRB share!)
+    const allSek = (eko.sektor || []).filter(s => s.adhb25 > 0);
+    const top8 = allSek.slice(0, 8);
+    const rest = allSek.slice(8);
+    const items = [...top8];
+    if (rest.length) {
+      const restAdhb = rest.reduce((a, b) => a + b.adhb25, 0);
+      const restPct = rest.reduce((a, b) => a + b.pct, 0);
+      if (restPct >= 0.5) {
+        items.push({
+          kode: 'OTHER', adhb25: restAdhb, pct: restPct, lq: 0, basis: false,
+          ss_cls: `${rest.length} sektor`, isOther: true
+        });
+      }
+    }
+
+    const surfaceY = slabH * 1.06;
+    const prePts = (w.fas_pts && w.fas_pts.length >= items.length)
+      ? w.fas_pts.slice(0, items.length).map(([x, y]) => ({ x, y }))
+      : samplePointsInsidePolygons(w.rings, items.length).map(p => ({ x: p.x, y: -p.y }));
+
+    // Sort interior points by distance from center so the #1 largest sector sits closest to center!
+    prePts.sort((a, b) => Math.hypot(a.x - rawCx, a.y - rawCz) - Math.hypot(b.x - rawCx, b.y - rawCz));
+
+    const worldPts = items.map((_, idx) => {
+      const pt = prePts[idx] || { x: rawCx, y: rawCz };
+      return { x: (pt.x - rawCx) * normScale, z: (pt.y - rawCz) * normScale };
+    });
+
+    // Add curved connecting roads routed cleanly IN FRONT of sector buildings (never underneath them!)
+    const isLand = makeLandTest(w.rings, rawCx, rawCz, normScale);
+    const landGrid = buildLandGrid(isLand);
+    const roadPts = worldPts.map((p) => {
+      const candidates = [
+        { x: p.x, z: p.z + 5.2 },
+        { x: p.x, z: p.z - 5.2 },
+        { x: p.x + 5.2, z: p.z },
+        { x: p.x - 5.2, z: p.z }
+      ];
+      const safe = candidates.find(c =>
+        landGrid.fastIsLand(c.x, c.z) &&
+        worldPts.every(other => Math.hypot(c.x - other.x, c.z - other.z) > 4.2)
+      );
+      return safe || p;
+    });
+    const roads = this._buildRoadNetwork(root, landGrid, roadPts, surfaceY);
+    this._addAnimatedVehicles(root, roads, surfaceY + 0.14, animators);
+    this._addMiniatureTrees(root, worldPts, surfaceY, landGrid.fastIsLand, roads, animators);
+
+    const maxPct = Math.max(...items.map(s => s.pct), 1);
+    // Compute pairwise spacing so proportional miniatures stay crisp & never collide
+    let minPair = Infinity;
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        const a = prePts[i], b = prePts[j];
+        if (!a || !b) continue;
+        const d = Math.hypot((a.x - b.x) * normScale, (a.y - b.y) * normScale);
+        if (d < minPair) minPair = d;
+      }
+    }
+    const baseCap = THREE.MathUtils.clamp(minPair / 11.5, 0.72, 1.25);
+
+    const colGeo = new THREE.CylinderGeometry(0.85, 1.05, 1, 18);
+    colGeo.translate(0, 0.5, 0);
+
+    items.forEach((s, idx) => {
+      const pt = prePts[idx] || { x: rawCx, y: rawCz };
+      const wx = (pt.x - rawCx) * normScale;
+      const wz = (pt.y - rawCz) * normScale;
+      const meta = sekMetaMap.get(s.kode) || { nama: 'Sektor Lainnya', singkat: 'Lainnya', kelompok: 'Gabungan', warna: '#7c94ad' };
+
+      // True proportional scaling by sqrt(% share): dominant sector is dramatically larger!
+      const rel = Math.sqrt(Math.max(0.04, s.pct / maxPct));
+      const mdlScale = (0.55 + rel * 1.55) * baseCap;
+      const hitR = 3.2 + rel * 5.2;
+      const gaugeH = 1.4 + (s.pct / maxPct) * 8.2;
+
+      const node = new THREE.Group();
+      node.position.set(wx, surfaceY, wz);
+
+      // Subtle architectural square selection outline (appears cleanly ONLY on hover/select)
+      const hw = hitR * 0.76;
+      const sqO = new THREE.Shape();
+      sqO.moveTo(-hw, -hw); sqO.lineTo(hw, -hw); sqO.lineTo(hw, hw); sqO.lineTo(-hw, hw); sqO.closePath();
+      const sqI = new THREE.Path();
+      const hi = hw - 0.28;
+      sqI.moveTo(-hi, -hi); sqI.lineTo(-hi, hi); sqI.lineTo(hi, hi); sqI.lineTo(hi, -hi); sqI.closePath();
+      sqO.holes.push(sqI);
+      const fGeo = new THREE.ShapeGeometry(sqO);
+      fGeo.rotateX(-Math.PI / 2);
+      const frame = new THREE.Mesh(
+        fGeo,
+        new THREE.MeshBasicMaterial({ color: 0x122b49, side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false })
+      );
+      frame.position.y = 0.1;
+      frame.visible = false;
+      node.add(frame);
+
+      // Sleek minimalist flat ground indicator bar (replaces bulky round cylinder!)
+      const baseColor = new THREE.Color(meta.warna);
+      const plinth = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 0.12, 0.3),
+        new THREE.MeshStandardMaterial({ color: baseColor.clone(), roughness: 0.38, metalness: 0.1 })
+      );
+      plinth.position.set(0, 0.08, hw + 0.45);
+      plinth.scale.x = 0.1;
+      node.add(plinth);
+
+      // Detailed living architectural sector miniature from modular sektor3d.js
+      const { group: mdl, mats, animate: sekAnim } = createSectorModel(s.kode, meta.warna);
+      mdl.scale.setScalar(mdlScale);
+      const bldg = new THREE.Group();
+      bldg.add(mdl);
+      bldg.position.y = 0.05;
+      node.add(bldg);
+      if (sekAnim) animators.push(sekAnim);
+
+      // Invisible hit box
+      const hit = new THREE.Mesh(
+        new THREE.CylinderGeometry(hitR, hitR, Math.max(8, gaugeH + 3), 14),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hit.position.y = Math.max(4, (gaugeH + 3) * 0.5);
+      hit.userData = {
+        isEko: true,
+        fMeta: { kode: s.kode, nama: meta.nama, kategori: meta.kelompok, warna: meta.warna },
+        ekoStat: {
+          adhbT: (s.adhb25 / 1000).toFixed(2).replace('.', ','),
+          pct: s.pct.toFixed(1).replace('.', ','),
+          lq: (s.lq || 0).toFixed(2).replace('.', ','),
+          basis: Boolean(s.basis),
+          ssCls: s.ss_cls || '—'
+        },
+        plinth, bldg, frame, mats, targetH: gaugeH, baseColor, lift: 0
+      };
+      node.add(hit);
+      fasMeshes.push(hit);
+      root.add(node);
+    });
+
+    this._addClouds(root, animators);
+    this.ekoDetailCache.set(w.kode, { root, fasMeshes, animators });
+    this.detailLayer.add(root);
+    this.fasMeshes = fasMeshes;
+    this.detailAnimators = animators;
+    this.introT = 0;
+    if (this.fasMeshes.length) this.selectFasilitas(this.fasMeshes[0].userData.fMeta.kode);
+  }
+
+  showKabKotaPermDetail(w) {
+    this.level = 2;
+    this.isKecDetail = false;
+    this.selectedWilayah = w;
+    this.hoveredWilayah = null;
+    this.hoveredFasilitas = null;
+    this.hoveredKec = null;
+    this._hideTip();
+
+    this.kabkotaLayer.visible = false;
+    this.detailLayer.visible = true;
+    this.labelLayer.style.display = 'none';
+
+    this._buildPermDetailLayer(w);
+
+    this.detailLayer.scale.setScalar(0.76);
+    this.detailLayer.position.set(THREE.MathUtils.clamp(w.cx * 0.18, -22, 22), -4, THREE.MathUtils.clamp(w.cy * 0.18, -16, 16));
+    this.detailScaleGoal = 1.0;
+
+    this.camGoalTarget.set(0, 6, 0);
+    this.orbitGoal = { theta: this.northTheta, phi: 0.78, radius: this._getRadiusForSpan(158, 170) };
+  }
+
+  _createPermMiniModel(kode, hexColor, animators) {
+    const g = new THREE.Group();
+    const mk = (c, r = 0.62, m = 0.08) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+    const mainM = mk(hexColor, 0.52, 0.1);
+    const roofWarm = mk(0xa8573b, 0.72, 0.04);
+    const wallM = mk(0xf6f3ec, 0.75, 0.03);
+    const trimM = mk(0xd8d2c7, 0.78, 0.04);
+    const darkM = mk(0x253242, 0.58, 0.16);
+    const glassM = mk(0x7fb0d6, 0.18, 0.36);
+    const waterM = mk(0x52a3d4, 0.15, 0.25);
+    const greenM = mk(0x4f9462, 0.82, 0.02);
+    const lawnM = mk(0x76b078, 0.88, 0.01);
+    const woodM = mk(0x8c5e3a, 0.78, 0.04);
+    const lampM = new THREE.MeshStandardMaterial({ color: 0xfff0c2, emissive: 0xffc966, emissiveIntensity: 0.7 });
+    const box = (w, h, d, x, y, z, mat) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
+    };
+    const cyl = (rt, rb, h, x, y, z, mat, s = 14) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, s), mat);
+      m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
+    };
+
+    if (kode === 'milik') {
+      // Klaster 3 rumah tapak Indonesia detail: atap limasan/pelana, teras berkolom, jendela berbingkai, pagar & taman depan
+      box(6.2, 0.12, 4.8, 0, 0.06, 0, lawnM);
+      for (const [hx, hz, hs, rCol] of [[-1.7, -0.75, 1.0, roofWarm], [1.65, -0.8, 0.95, mainM], [0.0, 1.15, 0.92, roofWarm]]) {
+        const hg = new THREE.Group();
+        hg.position.set(hx, 0.12, hz);
+        hg.scale.setScalar(hs);
+        // Badan rumah + lis plint
+        const hb = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; hg.add(o); };
+        hb(2.3, 1.35, 1.8, 0, 0.68, 0, wallM);
+        hb(2.36, 0.16, 1.86, 0, 0.08, 0, trimM);
+        // Atap limasan bertingkat
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(1.88, 0.92, 4), rCol);
+        roof.position.set(0, 1.82, 0); roof.rotation.y = Math.PI / 4; roof.castShadow = true; hg.add(roof);
+        // Kanopi teras + 2 kolom depan
+        hb(1.6, 0.1, 0.65, 0, 1.12, 1.18, rCol);
+        hb(0.1, 1.1, 0.1, -0.7, 0.55, 1.42, wallM);
+        hb(0.1, 1.1, 0.1, 0.7, 0.55, 1.42, wallM);
+        // Pintu kayu + 2 jendela berbingkai
+        hb(0.44, 0.82, 0.08, -0.25, 0.42, 0.92, woodM);
+        hb(0.56, 0.48, 0.09, 0.48, 0.68, 0.92, darkM);
+        hb(0.46, 0.38, 0.1, 0.48, 0.68, 0.93, glassM);
+        // Lampu teras + pagar rendah
+        hb(0.12, 0.14, 0.1, -0.58, 0.92, 0.94, lampM);
+        hb(2.4, 0.28, 0.08, 0, 0.14, 1.65, trimM);
+        g.add(hg);
+      }
+      // Pohon pekarangan
+      for (const [tx, tz] of [[-2.75, 1.5], [2.65, 1.35]]) {
+        cyl(0.08, 0.11, 0.55, tx, 0.36, tz, woodM, 6);
+        const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), greenM);
+        cr.position.set(tx, 0.95, tz); cr.castShadow = true; g.add(cr);
+      }
+    } else if (kode === 'backlog') {
+      // Rusunawa / Hunian Vertikal Perkotaan detail: podium lobi, 5 lantai balkon, tangga luar, tandon atap & bangku taman
+      box(4.6, 0.12, 3.8, 0, 0.06, 0, trimM);
+      box(3.5, 0.95, 2.5, 0, 0.6, 0, trimM); // podium dasar
+      box(3.3, 3.8, 2.25, 0, 2.95, -0.05, wallM); // tower rusun
+      box(3.42, 0.28, 2.38, 0, 4.95, -0.05, mainM); // atap parapet
+      // Kanopi lobi & pintu kaca
+      box(1.5, 0.12, 0.75, 0, 0.95, 1.55, mainM);
+      box(1.1, 0.75, 0.1, 0, 0.5, 1.26, glassM);
+      // 4 lantai jendela + balkon berpagar
+      for (let f = 0; f < 4; f++) {
+        const fy = 1.45 + f * 0.88;
+        box(3.38, 0.09, 0.34, 0, fy - 0.25, 1.18, trimM);
+        box(3.38, 0.18, 0.05, 0, fy - 0.12, 1.33, darkM);
+        for (let c = 0; c < 3; c++) {
+          box(0.72, 0.48, 0.08, -1.0 + c * 1.0, fy + 0.05, 1.1, darkM);
+          box(0.62, 0.38, 0.1, -1.0 + c * 1.0, fy + 0.05, 1.11, glassM);
+        }
+      }
+      // Core tangga + tandon air atap + pergola
+      box(0.72, 4.5, 0.5, 1.85, 2.5, -0.3, darkM);
+      cyl(0.38, 0.38, 0.65, -0.95, 5.4, -0.35, waterM, 12);
+      cyl(0.32, 0.32, 0.55, -0.15, 5.35, -0.35, waterM, 12);
+    } else if (kode === 'air') {
+      // Instalasi Pengolahan Air Minum (PDAM): menara air berkaki silang + bak klarifier air biru + rumah pompa
+      box(5.4, 0.1, 4.2, 0, 0.05, 0, trimM);
+      // 4 kaki menara + cincin pengaku
+      for (const [lx, lz] of [[-1.7, -0.9], [-0.4, -0.9], [-1.7, 0.4], [-0.4, 0.4]]) {
+        cyl(0.11, 0.15, 3.1, lx, 1.6, lz, darkM, 8);
+      }
+      box(1.45, 0.1, 1.45, -1.05, 1.5, -0.25, trimM);
+      box(1.45, 0.1, 1.45, -1.05, 2.65, -0.25, trimM);
+      // Tangki menara air + atap kerucut
+      cyl(1.25, 1.05, 1.45, -1.05, 3.7, -0.25, mainM, 20);
+      cyl(1.3, 1.3, 0.14, -1.05, 4.45, -0.25, wallM, 20);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(1.32, 0.55, 20), wallM);
+      cap.position.set(-1.05, 4.78, -0.25); cap.castShadow = true; g.add(cap);
+      // Bak klarifier bundar berair biru
+      cyl(1.15, 1.2, 0.72, 1.35, 0.42, 0.7, wallM, 20);
+      cyl(1.02, 1.02, 0.08, 1.35, 0.76, 0.7, waterM, 20);
+      box(2.1, 0.08, 0.14, 1.35, 0.85, 0.7, darkM); // jembatan scraper
+      // Rumah pompa kecil
+      box(1.6, 1.15, 1.3, 1.35, 0.64, -1.0, wallM);
+      box(1.7, 0.2, 1.4, 1.35, 1.28, -1.0, mainM);
+      box(0.55, 0.42, 0.08, 1.35, 0.7, -0.33, glassM);
+      // Pipa penghubung biru
+      cyl(0.1, 0.1, 2.1, 0.15, 0.45, 0.45, mainM, 8).rotation.z = Math.PI / 2;
+    } else if (kode === 'sanitasi') {
+      // IPAL Komunal & Taman Biofilter Ramah Lingkungan: rumah kontrol + 2 kubah digester + kolam biofilter tanaman air
+      box(5.4, 0.1, 4.2, 0, 0.05, 0, lawnM);
+      // Rumah kontrol IPAL
+      box(1.9, 1.35, 1.7, -1.45, 0.74, -0.75, wallM);
+      const r2 = new THREE.Mesh(new THREE.ConeGeometry(1.48, 0.65, 4), mainM);
+      r2.position.set(-1.45, 1.72, -0.75); r2.rotation.y = Math.PI / 4; r2.castShadow = true; g.add(r2);
+      box(0.5, 0.7, 0.08, -1.45, 0.42, 0.12, darkM);
+      // 2 Kubah biodigester
+      for (const [dx, dz, dr] of [[0.9, -0.85, 0.88], [2.05, -0.25, 0.68]]) {
+        cyl(dr, dr + 0.05, 0.85, dx, 0.5, dz, trimM, 18);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(dr, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), wallM);
+        dome.position.set(dx, 0.92, dz); dome.castShadow = true; g.add(dome);
+      }
+      // Kolam biofilter wetland dengan tanaman hijau
+      box(3.2, 0.32, 1.35, -0.1, 0.22, 1.05, trimM);
+      box(2.96, 0.08, 1.12, -0.1, 0.36, 1.05, waterM);
+      for (let i = 0; i < 6; i++) {
+        cyl(0.03, 0.06, 0.42, -1.2 + i * 0.44, 0.55, 1.05 + (i % 2 ? 0.22 : -0.22), greenM, 5);
+      }
+    } else if (kode === 'taman') {
+      // Taman Komunal & Pendopo RTH Warga (centerpiece ruang sosial permukiman!)
+      cyl(4.2, 4.35, 0.14, 0, 0.07, 0, lawnM, 28);
+      cyl(2.2, 2.25, 0.18, 0, 0.1, 0, trimM, 24);
+      // Pendopo / Gazebo kayu Indonesia di tengah taman
+      for (const [px, pz] of [[-0.85, -0.85], [0.85, -0.85], [-0.85, 0.85], [0.85, 0.85]]) {
+        cyl(0.08, 0.1, 1.45, px, 0.85, pz, woodM, 8);
+      }
+      const gazRoof = new THREE.Mesh(new THREE.ConeGeometry(1.75, 0.82, 4), roofWarm);
+      gazRoof.position.set(0, 1.96, 0); gazRoof.rotation.y = Math.PI / 4; gazRoof.castShadow = true; g.add(gazRoof);
+      // Bangku taman + lampu taman hangat
+      for (const [bx, bz, ry] of [[0, 2.75, 0], [0, -2.75, 0], [2.75, 0, Math.PI / 2], [-2.75, 0, Math.PI / 2]]) {
+        const bg = new THREE.Group();
+        bg.position.set(bx, 0.14, bz); bg.rotation.y = ry;
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.1, 0.36), woodM);
+        seat.position.y = 0.24; bg.add(seat);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.24, 0.08), woodM);
+        back.position.set(0, 0.4, -0.16); bg.add(back);
+        g.add(bg);
+      }
+      for (const [lx, lz] of [[-2.1, 2.1], [2.1, -2.1], [2.1, 2.1], [-2.1, -2.1]]) {
+        cyl(0.05, 0.07, 1.4, lx, 0.8, lz, darkM, 6);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), lampM);
+        bulb.position.set(lx, 1.56, lz); g.add(bulb);
+      }
+      // Pohon peneduh taman
+      for (const [tx, tz] of [[-3.1, -1.2], [3.0, 1.4], [-1.3, 3.2], [1.4, -3.1]]) {
+        cyl(0.11, 0.15, 0.8, tx, 0.5, tz, woodM, 6);
+        const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), greenM);
+        cr.position.set(tx, 1.28, tz); cr.castShadow = true; g.add(cr);
+      }
+    }
+
+    return { group: g, mats: [mainM, roofWarm, wallM, trimM, darkM, glassM, waterM, greenM] };
+  }
+
+  _addSocializingResidents(root, centers, walkways, y, animators) {
+    const shirtCols = [0x1e3a5f, 0x3b82c4, 0xe07a5f, 0x3d9970, 0xe2a829, 0x7b61ff, 0xc44d34];
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c29e, roughness: 0.72 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2a3441, roughness: 0.82 });
+    const legGeo = new THREE.BoxGeometry(0.12, 0.38, 0.12);
+    legGeo.translate(0, -0.19, 0);
+
+    const makePerson = (ci) => {
+      const p = new THREE.Group();
+      const sMat = new THREE.MeshStandardMaterial({ color: shirtCols[ci % shirtCols.length], roughness: 0.6 });
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.21, 0.48, 7), sMat);
+      torso.position.y = 0.62; torso.castShadow = true;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), skinMat);
+      head.position.y = 1.02; head.castShadow = true;
+      const l1 = new THREE.Mesh(legGeo, pantsMat); l1.position.set(-0.08, 0.38, 0);
+      const l2 = new THREE.Mesh(legGeo, pantsMat); l2.position.set(0.08, 0.38, 0);
+      p.add(torso, head, l1, l2);
+      return { p, l1, l2 };
+    };
+
+    // 1. Kelompok warga bersosialisasi (ngobrol santai melingkar di taman & halaman permukiman)
+    const chatters = [];
+    centers.forEach((c, ci) => {
+      const n = ci === 0 ? 4 : 2;
+      const r = ci === 0 ? 1.55 : 2.9;
+      for (let k = 0; k < n; k++) {
+        const ang = (k / n) * Math.PI * 2 + ci * 0.7;
+        const { p } = makePerson(ci * 3 + k);
+        p.position.set(c.x + Math.cos(ang) * r, y, c.z + Math.sin(ang) * r);
+        p.rotation.y = Math.atan2(-Math.cos(ang), -Math.sin(ang));
+        root.add(p);
+        chatters.push({ p, baseY: y, baseRot: p.rotation.y, phase: ci * 1.4 + k * 1.9 });
+      }
+    });
+    let ct = 0;
+    animators.push((dt) => {
+      ct += dt;
+      for (const ch of chatters) {
+        ch.p.position.y = ch.baseY + Math.abs(Math.sin(ct * 2.2 + ch.phase)) * 0.08;
+        ch.p.rotation.y = ch.baseRot + Math.sin(ct * 1.3 + ch.phase) * 0.22;
+      }
+    });
+
+    // 2. Pejalan kaki santai di jalur pedestrian antar-klaster permukiman (tanpa mobil!)
+    if (!walkways.length) return;
+    const longest = walkways.slice().sort((a, b) => b.len - a.len);
+    for (let i = 0; i < 8; i++) {
+      const { p, l1, l2 } = makePerson(i + 2);
+      root.add(p);
+      let path = longest[i % longest.length];
+      let dir = i % 2 ? -1 : 1;
+      let s = path.len * ((i * 0.29) % 1);
+      const spd = 2.1 + (i % 3) * 0.35;
+      let wt = i * 1.3;
+      animators.push((dt) => {
+        s += spd * dt;
+        wt += dt * 7.5;
+        while (s > path.len) {
+          s -= path.len;
+          const node = dir > 0 ? path.b : path.a;
+          const opts = walkways.filter(r => r !== path && (r.a === node || r.b === node));
+          if (opts.length) path = opts[Math.floor(Math.random() * opts.length)];
+          dir = path.a === node ? 1 : -1;
+        }
+        const pts = path.points;
+        const f = (dir > 0 ? s / path.len : 1 - s / path.len) * (pts.length - 1);
+        const k = Math.min(pts.length - 2, Math.floor(f));
+        const a = pts[k], b = pts[k + 1];
+        const heading = Math.atan2((b.x - a.x) * dir, (b.z - a.z) * dir);
+        p.position.set(
+          THREE.MathUtils.lerp(a.x, b.x, f - k) + Math.cos(heading) * ((i % 2 ? 1 : -1) * 0.32),
+          y,
+          THREE.MathUtils.lerp(a.z, b.z, f - k) - Math.sin(heading) * ((i % 2 ? 1 : -1) * 0.32)
+        );
+        p.rotation.y = heading;
+        const sw = Math.sin(wt) * 0.55;
+        l1.rotation.x = sw;
+        l2.rotation.x = -sw;
+      });
+    }
+  }
+
+  _buildPermDetailLayer(w) {
+    while (this.detailLayer.children.length) this.detailLayer.remove(this.detailLayer.children[0]);
+    this.kecMeshes = [];
+
+    if (this.permDetailCache.has(w.kode)) {
+      const cached = this.permDetailCache.get(w.kode);
+      this.detailLayer.add(cached.root);
+      this.fasMeshes = cached.fasMeshes;
+      this.detailAnimators = cached.animators;
+      this.introT = 0;
+      if (this.fasMeshes.length) this.selectFasilitas(this.fasMeshes[0].userData.fMeta.kode);
+      return;
+    }
+
+    const root = new THREE.Group();
+    const fasMeshes = [];
+    const animators = [];
+    const pm = w.permukiman || {};
+
+    const shapes = [];
+    for (const ringObj of w.rings) {
+      const outerStr = typeof ringObj === 'string' ? ringObj : ringObj.outer;
+      const pts = parseRing2D(outerStr);
+      if (pts.length >= 3) {
+        const shape = new THREE.Shape(pts);
+        if (ringObj.holes && ringObj.holes.length) {
+          for (const holeStr of ringObj.holes) {
+            const hPts = parseRing2D(holeStr);
+            if (hPts.length >= 3) shape.holes.push(new THREE.Path(hPts));
+          }
+        }
+        shapes.push(shape);
+      }
+    }
+
+    const rawGeo = new THREE.ExtrudeGeometry(shapes, {
+      depth: 1, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.12, bevelSegments: 2
+    });
+    rawGeo.rotateX(-Math.PI / 2);
+    rawGeo.computeBoundingBox();
+
+    const box = rawGeo.boundingBox;
+    const rawCx = (box.min.x + box.max.x) * 0.5;
+    const rawCz = (box.min.z + box.max.z) * 0.5;
+    const rawSpan = Math.max(box.max.x - box.min.x, box.max.z - box.min.z, 1);
+    const normScale = 96 / rawSpan;
+
+    const disc = new THREE.Mesh(
+      new THREE.CylinderGeometry(64, 67, 2.4, 64),
+      new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.9, metalness: 0.02 })
+    );
+    disc.position.y = -1.4;
+    disc.receiveShadow = true;
+    root.add(disc);
+
+    const slabH = 5.2;
+    const landMesh = new THREE.Mesh(
+      rawGeo,
+      new THREE.MeshStandardMaterial({ color: 0xe3e8e2, roughness: 0.76, metalness: 0.02 })
+    );
+    landMesh.position.set(-rawCx * normScale, 0, -rawCz * normScale);
+    landMesh.scale.set(normScale, slabH, normScale);
+    landMesh.castShadow = true;
+    landMesh.receiveShadow = true;
+    this._addPerimeterStroke(landMesh, w.rings, 1.065, 0.96);
+    root.add(landMesh);
+
+    // Hanya 4 objek permukiman fisik yang autentik + 1 Taman Komunal RTH di tengah (tidak memaksakan statistik abstrak!)
+    const items = [
+      { kode: 'milik', nama: 'Hunian Milik Sendiri', kat: 'Perumahan', warna: '#122b49', valLabel: 'Milik Sendiri', valText: `${(pm.milik_sendiri_pct || 0).toFixed(1).replace('.', ',')}%`, vsText: `Luas ≥50m²: ${(pm.luas_ge50_pct || 0).toFixed(1).replace('.', ',')}%`, pct: pm.milik_sendiri_pct || 80 },
+      { kode: 'backlog', nama: 'Backlog Hunian', kat: 'Perumahan', warna: '#326396', valLabel: 'Backlog', valText: `${(pm.backlog_pct || 0).toFixed(1).replace('.', ',')}%`, vsText: `${nf.format(pm.backlog_kk || 0)} KK`, pct: Math.min(100, (pm.backlog_pct || 15) * 2.2) },
+      { kode: 'air', nama: 'Air Minum Layak', kat: 'Infrastruktur Dasar', warna: '#2c6da3', valLabel: 'Akses Layak', valText: `${(w.air_minum_pct || 0).toFixed(1).replace('.', ',')}%`, vsText: 'Rumah tangga (2025)', pct: w.air_minum_pct || 85 },
+      { kode: 'sanitasi', nama: 'Sanitasi Layak', kat: 'Infrastruktur Dasar', warna: '#3b8265', valLabel: 'Akses Layak', valText: `${(w.sanitasi_pct || 0).toFixed(1).replace('.', ',')}%`, vsText: 'Rumah tangga (2025)', pct: w.sanitasi_pct || 75 }
+    ];
+
+    const surfaceY = slabH * 1.06;
+    const prePts = (w.fas_pts && w.fas_pts.length >= 5)
+      ? w.fas_pts.slice(0, 5).map(([x, y]) => ({ x, y }))
+      : samplePointsInsidePolygons(w.rings, 5).map(p => ({ x: p.x, y: -p.y }));
+    // Urutkan agar titik terdekat pusat menjadi Taman Komunal RTH warga
+    prePts.sort((a, b) => Math.hypot(a.x - rawCx, a.y - rawCz) - Math.hypot(b.x - rawCx, b.y - rawCz));
+
+    const parkPt = { x: (prePts[0].x - rawCx) * normScale, z: (prePts[0].y - rawCz) * normScale };
+    const worldPts = items.map((_, idx) => {
+      const pt = prePts[idx + 1] || prePts[0];
+      return { x: (pt.x - rawCx) * normScale, z: (pt.y - rawCz) * normScale };
+    });
+    const allPts = [parkPt, ...worldPts];
+
+    // Jalur pedestrian penghubung antar-klaster permukiman & taman komunal (TANPA mobil/truk!)
+    const isLand = makeLandTest(w.rings, rawCx, rawCz, normScale);
+    const landGrid = buildLandGrid(isLand);
+    const walkPts = allPts.map((p) => {
+      const cands = [{ x: p.x, z: p.z + 5.0 }, { x: p.x, z: p.z - 5.0 }, { x: p.x + 5.0, z: p.z }, { x: p.x - 5.0, z: p.z }];
+      return cands.find(c => landGrid.fastIsLand(c.x, c.z) && allPts.every(o => Math.hypot(c.x - o.x, c.z - o.z) > 4.0)) || p;
+    });
+    const walkways = this._buildRoadNetwork(root, landGrid, walkPts, surfaceY);
+    this._addMiniatureTrees(root, allPts, surfaceY, landGrid.fastIsLand, walkways, animators);
+    this._addSocializingResidents(root, [parkPt, worldPts[0], worldPts[1]], walkways, surfaceY + 0.14, animators);
+
+    // Taman Komunal & Pendopo RTH di pusat kawasan
+    const { group: parkGrp } = this._createPermMiniModel('taman', '#4f9462', animators);
+    parkGrp.position.set(parkPt.x, surfaceY + 0.04, parkPt.z);
+    parkGrp.scale.setScalar(1.35);
+    root.add(parkGrp);
+
+    items.forEach((it, idx) => {
+      const wp = worldPts[idx];
+      const node = new THREE.Group();
+      node.position.set(wp.x, surfaceY, wp.z);
+
+      const rel = Math.max(0.35, it.pct / 100);
+      const mdlScale = 1.05 + rel * 0.45;
+      const hitR = 5.0 + rel * 1.8;
+
+      const hw = hitR * 0.72;
+      const sqO = new THREE.Shape();
+      sqO.moveTo(-hw, -hw); sqO.lineTo(hw, -hw); sqO.lineTo(hw, hw); sqO.lineTo(-hw, hw); sqO.closePath();
+      const sqI = new THREE.Path();
+      const hi = hw - 0.24;
+      sqI.moveTo(-hi, -hi); sqI.lineTo(-hi, hi); sqI.lineTo(hi, hi); sqI.lineTo(hi, -hi); sqI.closePath();
+      sqO.holes.push(sqI);
+      const fGeo = new THREE.ShapeGeometry(sqO);
+      fGeo.rotateX(-Math.PI / 2);
+      const frame = new THREE.Mesh(
+        fGeo,
+        new THREE.MeshBasicMaterial({ color: 0x122b49, side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false })
+      );
+      frame.position.y = 0.1;
+      frame.visible = false;
+      node.add(frame);
+
+      const baseColor = new THREE.Color(it.warna);
+      const { group: mdl, mats } = this._createPermMiniModel(it.kode, it.warna, animators);
+      mdl.scale.setScalar(mdlScale);
+      const bldg = new THREE.Group();
+      bldg.add(mdl);
+      bldg.position.y = 0.05;
+      node.add(bldg);
+
+      const hit = new THREE.Mesh(
+        new THREE.CylinderGeometry(hitR, hitR, 9, 14),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hit.position.y = 4.5;
+      hit.userData = {
+        isDemo: true,
+        fMeta: { kode: it.kode, nama: it.nama, kategori: it.kat, warna: it.warna },
+        demoStat: { valLabel: it.valLabel, valText: it.valText, vsText: it.vsText, good: true },
+        plinth: null, bldg, frame, mats, baseColor, lift: 0
+      };
+      node.add(hit);
+      fasMeshes.push(hit);
+      root.add(node);
+    });
+
+    this._addClouds(root, animators);
+    this.permDetailCache.set(w.kode, { root, fasMeshes, animators });
+    this.detailLayer.add(root);
+    this.fasMeshes = fasMeshes;
+    this.detailAnimators = animators;
+    this.introT = 0;
+    if (this.fasMeshes.length) this.selectFasilitas(this.fasMeshes[0].userData.fMeta.kode);
   }
 
   showKabKotaDetail(w, lens = 'gap') {
@@ -1739,8 +2536,8 @@ export class Adegan3D {
   // =========================================================================
   setMapMetric(metric) {
     this.mapMetric = metric;
-    // Unified Slate Navy Monochrome Ramp across ALL 6 map modes!
-    const N1 = 0x1e3a5f, N2 = 0x3c6491, N3 = 0x6f94ba, N4 = 0xb0c5db;
+    // Unified High-Contrast Slate Navy Monochrome Ramp (Deep Navy → Near-White Ice Blue)
+    const N1 = 0x122b49, N2 = 0x326396, N3 = 0x8bb2d6, N4 = 0xe8f0f8;
     const RTRW_COL = { 'Sesuai': N1, 'Melebihi Peran': N2, 'Perlu Penguatan': N4 };
     const PRIO_COL = { 1: N1, 2: N2, 3: N3, 4: N4 };
     const KLASSEN_COL = { 1: N1, 2: N2, 3: N3, 4: N4 };
@@ -1753,13 +2550,18 @@ export class Adegan3D {
         const pct = w.pemenuhan;
         u.baseColor.setHex(pct >= 115 ? N1 : pct >= 100 ? N2 : pct >= 85 ? N3 : N4);
       } else if (metric === 'rtrw') {
-        u.targetScaleY = u.hSkor;
+        // Strictly monotonic: darker Slate Navy = taller elevation (Sesuai > Melebihi Peran > Perlu Penguatan)
+        const rtrwTier = w.rtrw_status === 'Sesuai' ? 3 : w.rtrw_status === 'Melebihi Peran' ? 2 : 1;
+        u.targetScaleY = 7 + (rtrwTier - 1) * 12 + Math.min(4.5, (w.skor || 0) * 0.04);
         u.baseColor.setHex(RTRW_COL[w.rtrw_status] || N3);
       } else if (metric === 'prioritas') {
         u.targetScaleY = 6 + (5 - (w.prioritas || 4)) * 9;
         u.baseColor.setHex(PRIO_COL[w.prioritas] || N4);
       } else if (metric === 'klassen') {
-        u.targetScaleY = 5 + Math.min(w.pdrb_kapita_jt || 30, 145) * 0.3;
+        // Strictly monotonic: K1 (darkest) > K2 > K3 > K4 (lightest), subtle nuance by PDRB/kapita inside tier
+        const kTier = 5 - (w.klassen || 4); // 4, 3, 2, 1
+        const sub = Math.min(4.5, ((w.eko && w.eko.pdrb_kap_jt) || w.pdrb_kapita_jt || 20) * 0.025);
+        u.targetScaleY = 6 + (kTier - 1) * 9.5 + sub;
         u.baseColor.setHex(KLASSEN_COL[w.klassen] || N3);
       } else if (metric === 'ipm') {
         const ipm = w.ipm || 72;
@@ -1785,6 +2587,45 @@ export class Adegan3D {
         const umkJt = ((w.demo && w.demo.umk) || 2500000) / 1e6;
         u.targetScaleY = Math.max(6, Math.min(42, 6 + Math.max(0, umkJt - 2.1) * 9.0));
         u.baseColor.setHex(umkJt >= 5.0 ? N1 : umkJt >= 3.8 ? N2 : umkJt >= 2.8 ? N3 : N4);
+      } else if (metric === 'pdrb_adhb') {
+        const t = (w.eko && w.eko.adhb25_t) || 20;
+        u.targetScaleY = Math.max(6, Math.min(44, 5 + Math.sqrt(t) * 1.85));
+        u.baseColor.setHex(t >= 200 ? N1 : t >= 100 ? N2 : t >= 50 ? N3 : N4);
+      } else if (metric === 'pdrb_kap') {
+        const k = (w.eko && w.eko.pdrb_kap_jt) || 30;
+        u.targetScaleY = Math.max(6, Math.min(44, 5 + Math.min(k, 165) * 0.24));
+        u.baseColor.setHex(k >= 100 ? N1 : k >= 60 ? N2 : k >= 35 ? N3 : N4);
+      } else if (metric === 'laju_eko') {
+        const g = (w.eko && w.eko.laju_25) || 4.5;
+        u.targetScaleY = Math.max(6, Math.min(42, 6 + Math.max(0, g - 3.5) * 11.5));
+        u.baseColor.setHex(g >= 5.5 ? N1 : g >= 5.0 ? N2 : g >= 4.5 ? N3 : N4);
+      } else if (metric === 'dom_sektor') {
+        // Strictly monotonic: Industri (darkest) > Perdagangan > Pertanian > Jasa/Lainnya, nuance by dom_pct
+        const dom = (w.eko && w.eko.dom_kode) || 'C';
+        const dTier = dom === 'C' ? 4 : dom === 'G' ? 3 : dom === 'A' ? 2 : 1;
+        const sub = Math.min(4.5, ((w.eko && w.eko.dom_pct) || 20) * 0.055);
+        u.targetScaleY = 6 + (dTier - 1) * 9.5 + sub;
+        u.baseColor.setHex(dom === 'C' ? N1 : dom === 'G' ? N2 : dom === 'A' ? N3 : N4);
+      } else if (metric === 'hunian') {
+        const b = (w.permukiman && w.permukiman.backlog_pct) || 15;
+        u.targetScaleY = Math.max(6, Math.min(42, 5 + b * 0.92));
+        u.baseColor.setHex(b >= 28 ? N1 : b >= 18 ? N2 : b >= 12 ? N3 : N4);
+      } else if (metric === 'air_minum') {
+        const a = w.air_minum_pct || 85;
+        u.targetScaleY = Math.max(6, Math.min(42, 5 + Math.max(0, a - 65) * 1.05));
+        u.baseColor.setHex(a >= 95 ? N1 : a >= 90 ? N2 : a >= 85 ? N3 : N4);
+      } else if (metric === 'sanitasi') {
+        const s = w.sanitasi_pct || 75;
+        u.targetScaleY = Math.max(6, Math.min(42, 5 + Math.max(0, s - 50) * 0.78));
+        u.baseColor.setHex(s >= 90 ? N1 : s >= 80 ? N2 : s >= 70 ? N3 : N4);
+      } else if (metric === 'panjang_jalan') {
+        const j = (w.permukiman && w.permukiman.jalan_total) || 300;
+        u.targetScaleY = Math.max(6, Math.min(44, 5 + Math.sqrt(j) * 0.56));
+        u.baseColor.setHex(j >= 2000 ? N1 : j >= 1200 ? N2 : j >= 700 ? N3 : N4);
+      } else if (metric === 'kondisi_jalan') {
+        const m = (w.permukiman && w.permukiman.jalan_mantap_pct) || 75;
+        u.targetScaleY = Math.max(6, Math.min(42, 5 + Math.max(0, m - 55) * 0.82));
+        u.baseColor.setHex(m >= 92 ? N1 : m >= 85 ? N2 : m >= 75 ? N3 : N4);
       } else {
         u.targetScaleY = u.hSkor;
         u.baseColor.setHex(ORDE_COLORS[w.orde] || N4);
@@ -1792,10 +2633,85 @@ export class Adegan3D {
       this._refreshWilayahState(m);
     }
 
-    // Show Top-5 Sentralitas 3D badges only in Sentralitas mode
-    if (this.pinSprites) {
-      const showPins = metric === 'skor';
-      this.pinSprites.forEach(sp => { sp.visible = showPins; });
+    // Dynamically update Top-5 3D rank badges for ALL numeric/ranking modes & Sector Icon badges for dom_sektor
+    const isDomSektor = metric === 'dom_sektor';
+    const hideRanks = metric === 'rtrw' || isDomSektor;
+    if (this.sectorSprites) {
+      this.sectorSprites.forEach(sp => { sp.visible = isDomSektor; });
+    }
+    if (this.pinSprites && this.pinSprites.length) {
+      if (hideRanks) {
+        this.pinSprites.forEach(sp => { sp.visible = false; });
+      } else {
+        const scoreOf = (w) => {
+          if (metric === 'pemenuhan') return w.pemenuhan || 0;
+          if (metric === 'prioritas') return (5 - (w.prioritas || 4)) * 100000 + (w.kepadatan || 0);
+          if (metric === 'klassen') return (w.eko && w.eko.pdrb_kap_jt) || w.pdrb_kapita_jt || 0;
+          if (metric === 'ipm') return w.ipm || 0;
+          if (metric === 'kepadatan') return (w.demo && w.demo.kepadatan) || 0;
+          if (metric === 'laju') return (w.demo && w.demo.laju) || 0;
+          if (metric === 'rasio_jk') return (w.demo && w.demo.rasio_jk) || 0;
+          if (metric === 'tpt') return (w.demo && w.demo.tpt) || 0;
+          if (metric === 'umk') return (w.demo && w.demo.umk) || 0;
+          if (metric === 'pdrb_adhb') return (w.eko && w.eko.adhb25_t) || 0;
+          if (metric === 'pdrb_kap') return (w.eko && w.eko.pdrb_kap_jt) || 0;
+          if (metric === 'laju_eko') return (w.eko && w.eko.laju_25) || 0;
+          if (metric === 'hunian') return (w.permukiman && w.permukiman.backlog_pct) || 0;
+          if (metric === 'air_minum') return w.air_minum_pct || 0;
+          if (metric === 'sanitasi') return w.sanitasi_pct || 0;
+          if (metric === 'panjang_jalan') return (w.permukiman && w.permukiman.jalan_total) || 0;
+          if (metric === 'kondisi_jalan') return (w.permukiman && w.permukiman.jalan_mantap_pct) || 0;
+          return w.skor || 0;
+        };
+        const top5Meshes = [...this.wilayahMeshes]
+          .sort((a, b) => scoreOf(b.userData.wilayah) - scoreOf(a.userData.wilayah))
+          .slice(0, 5);
+        const sortedPins = [...this.pinSprites].sort((a, b) => (a.userData.rank || 0) - (b.userData.rank || 0));
+        sortedPins.forEach((sp, i) => {
+          const targetM = top5Meshes[i];
+          if (!targetM) { sp.visible = false; return; }
+          const tw = targetM.userData.wilayah;
+          sp.userData.wilayah = tw;
+          sp.userData.mesh = targetM;
+          sp.position.x = tw.cx;
+          sp.position.z = tw.cy;
+          sp.visible = true;
+        });
+      }
+    }
+  }
+
+  setTopDown(on) {
+    this.isTopDown = Boolean(on);
+    this.orbitGoal.theta = this.northTheta;
+    if (this.isTopDown) {
+      this.orbitGoal.phi = 0.05;
+      this.orbitGoal.radius = this.level === 1
+        ? this._getRadiusForSpan(350, 380)
+        : this._getRadiusForSpan(155, 168);
+    } else {
+      this.orbitGoal.phi = this.level === 1 ? 0.80 : 0.78;
+      this.orbitGoal.radius = this.level === 1
+        ? this._getRadiusForSpan(320, 355)
+        : this._getRadiusForSpan(158, 170);
+    }
+  }
+
+  snapNorth() {
+    this.orbitGoal.theta = this.northTheta;
+  }
+
+  resetView() {
+    this.isTopDown = false;
+    this.orbitGoal.theta = this.northTheta;
+    if (this.level === 1) {
+      this.camGoalTarget.set(0, 0, 0);
+      this.orbitGoal.phi = 0.74;
+      this.orbitGoal.radius = this._getRadiusForSpan(345, 365);
+    } else {
+      this.camGoalTarget.set(0, 6, 0);
+      this.orbitGoal.phi = 0.78;
+      this.orbitGoal.radius = this._getRadiusForSpan(158, 170);
     }
   }
 
@@ -1872,7 +2788,8 @@ export class Adegan3D {
     const isSel = this.selectedWilayah && u.wilayah.kode === this.selectedWilayah.kode;
     const isHov = this.hoveredWilayah && u.wilayah.kode === this.hoveredWilayah.kode;
 
-    u.targetY = isSel ? (isHov ? 5.2 : 3.8) : (isHov ? 3.0 : 0);
+    u.targetY = 0;
+    u.liftScale = isSel ? (isHov ? 4.2 : 2.8) : (isHov ? 2.2 : 0);
     const c = u.baseColor.clone();
     if (isSel) c.offsetHSL(0, 0.08, 0.1);
     else if (isHov) c.offsetHSL(0, 0.04, 0.07);
@@ -1928,8 +2845,10 @@ export class Adegan3D {
       const c = baseColor.clone();
       if (isSel) c.offsetHSL(0, 0.08, 0.12);
       else if (isHov) c.offsetHSL(0, 0.04, 0.07);
-      plinth.material.color.copy(c);
-      plinth.material.emissive.setHex(isSel ? 0x262015 : isHov ? 0x16120c : 0x000000);
+      if (plinth) {
+        plinth.material.color.copy(c);
+        plinth.material.emissive.setHex(isSel ? 0x262015 : isHov ? 0x16120c : 0x000000);
+      }
       // tint hangat hanya pada gedung yang sedang di-hover
       const tint = isHov ? 0x34260f : 0x000000;
       for (const m of hit.userData.mats || []) m.emissive.setHex(tint);
@@ -2057,6 +2976,15 @@ export class Adegan3D {
       else if (this.mapMetric === 'rasio_jk' && activeW.demo) valTxt = `Rasio JK ${activeW.demo.rasio_jk.toFixed(1).replace('.', ',')}`;
       else if (this.mapMetric === 'tpt' && activeW.demo) valTxt = `TPT ${activeW.demo.tpt.toFixed(2).replace('.', ',')}% · TPAK ${activeW.demo.tpak.toFixed(1).replace('.', ',')}%`;
       else if (this.mapMetric === 'umk' && activeW.demo) valTxt = `UMK Rp ${activeW.demo.umk.toLocaleString('id-ID')}`;
+      else if (this.mapMetric === 'pdrb_adhb' && activeW.eko) valTxt = `Rp ${activeW.eko.adhb25_t.toFixed(1).replace('.', ',')} T (${activeW.eko.share_jabar.toFixed(1).replace('.', ',')}%)`;
+      else if (this.mapMetric === 'pdrb_kap' && activeW.eko) valTxt = `Rp ${activeW.eko.pdrb_kap_jt.toFixed(1).replace('.', ',')} Jt/jiwa`;
+      else if (this.mapMetric === 'laju_eko' && activeW.eko) valTxt = `Tumbuh +${activeW.eko.laju_25.toFixed(2).replace('.', ',')}% (2025)`;
+      else if (this.mapMetric === 'dom_sektor' && activeW.eko) valTxt = `${activeW.eko.dom_nama} (${activeW.eko.dom_pct.toFixed(1).replace('.', ',')}%)`;
+      else if (this.mapMetric === 'hunian' && activeW.permukiman) valTxt = `Backlog ${activeW.permukiman.backlog_pct.toFixed(1).replace('.', ',')}% (${nf.format(activeW.permukiman.backlog_kk)} KK)`;
+      else if (this.mapMetric === 'air_minum') valTxt = `Air Minum Layak ${activeW.air_minum_pct.toFixed(1).replace('.', ',')}%`;
+      else if (this.mapMetric === 'sanitasi') valTxt = `Sanitasi Layak ${activeW.sanitasi_pct.toFixed(1).replace('.', ',')}%`;
+      else if (this.mapMetric === 'panjang_jalan' && activeW.permukiman) valTxt = `${nf.format(Math.round(activeW.permukiman.jalan_total))} km (${activeW.permukiman.kepadatan_jalan.toFixed(2).replace('.', ',')} km/km²)`;
+      else if (this.mapMetric === 'kondisi_jalan' && activeW.permukiman) valTxt = `Jalan Mantap ${activeW.permukiman.jalan_mantap_pct.toFixed(1).replace('.', ',')}%`;
       this.calloutEl.innerHTML = `${activeW.nama_lengkap || activeW.nama}<span>${valTxt}</span>`;
       this.calloutEl.style.left = `${pos.x}px`;
       this.calloutEl.style.top = `${pos.y}px`;
@@ -2089,16 +3017,29 @@ export class Adegan3D {
     );
     this.camera.lookAt(this.camTarget);
 
+    // Sync live compass needle with camera yaw (orbit.theta)
+    if (!this.compassNeedle) this.compassNeedle = document.getElementById('compass-needle');
+    if (this.compassNeedle) {
+      const deg = (this.orbit.theta * 180) / Math.PI;
+      this.compassNeedle.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+    }
+
     if (this.level === 1) {
       for (const m of this.wilayahMeshes) {
         const u = m.userData;
-        m.scale.y += (u.targetScaleY - m.scale.y) * meshEase;
-        m.position.y += (u.targetY - m.position.y) * meshEase;
+        const goalH = u.targetScaleY + (u.liftScale || 0);
+        m.scale.y += (goalH - m.scale.y) * meshEase;
+        m.position.y = 0;
       }
-      // Keep 3D rank sprites & capital dots locked seamlessly on top of their moving polygons
+      // Keep 3D rank sprites, sector icon sprites & capital dots locked seamlessly on top of their moving polygons
       for (const sp of (this.pinSprites || [])) {
         const m = sp.userData.mesh;
         sp.position.y = m.scale.y + m.position.y + 5.2;
+      }
+      for (const sp of (this.sectorSprites || [])) {
+        if (!sp.visible) continue;
+        const m = sp.userData.mesh;
+        sp.position.y = m.scale.y + m.position.y + 4.8;
       }
       for (const cap of (this.capitalMarkers || [])) {
         const m = cap.userData.mesh;
@@ -2112,14 +3053,17 @@ export class Adegan3D {
       if (this.isKecDetail) {
         for (const m of this.kecMeshes) {
           const u = m.userData;
-          m.scale.y += (u.targetScaleY - m.scale.y) * meshEase;
-          m.position.y += (u.targetY - m.position.y) * meshEase;
+          const goalH = u.targetScaleY + (u.liftScale || 0);
+          m.scale.y += (goalH - m.scale.y) * meshEase;
+          m.position.y = 0;
         }
       } else {
         for (const hit of this.fasMeshes) {
           const u = hit.userData;
-          if (u.targetH !== undefined) {
-            u.plinth.scale.y += (u.targetH - u.plinth.scale.y) * meshEase;
+          if (u.targetH !== undefined && u.plinth) {
+            const targetW = Math.min(7.5, Math.max(1.2, u.targetH * 0.75));
+            u.plinth.scale.x += (targetW - u.plinth.scale.x) * meshEase;
+            u.plinth.scale.y = 1;
           }
           const goal = u.fMeta.kode === this.hoveredFasilitas ? 1 : 0;
           u.lift += (goal - u.lift) * (1 - Math.exp(-11 * dt));
@@ -2136,6 +3080,7 @@ export class Adegan3D {
         });
         for (const fn of this.detailAnimators) fn(REDUCED_MOTION ? 0 : dt);
       }
+      if (this.tipTargetObj) this._positionTipAboveTarget();
     }
 
     this.renderer.render(this.scene, this.camera);

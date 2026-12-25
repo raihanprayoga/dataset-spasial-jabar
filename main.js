@@ -17,10 +17,10 @@ const LENS_HINTS = {
 };
 
 const FOOT_LENS = {
-  gap: 'Merah = Defisit (<100% SNI) · Hijau = Memenuhi/Surplus (≥100% SNI) · Posisi simbol bersifat agregat tingkat Kab/Kota',
-  skor: 'Tinggi simbol = Kontribusi Skor Sentralitas Marshall · Posisi simbol bersifat agregat tingkat Kab/Kota',
-  eksisting: 'Tinggi simbol = Jumlah Unit Eksisting (skala logaritmik) · Posisi simbol bersifat agregat tingkat Kab/Kota',
-  rasio: 'Tinggi simbol = Kepadatan Fasilitas per 100.000 Jiwa · Posisi simbol bersifat agregat tingkat Kab/Kota'
+  gap: '<span class="foot-leg"><i class="foot-dot" style="background:#d64545"></i>Defisit (&lt;100% SNI)</span><span class="foot-leg"><i class="foot-dot" style="background:#2a9d6f"></i>Surplus (≥100% SNI)</span><span class="foot-muted">Posisi simbol agregat tingkat Kab/Kota</span>',
+  skor: 'Tinggi pilar = Kontribusi Skor Sentralitas Marshall · Posisi simbol agregat tingkat Kab/Kota',
+  eksisting: 'Tinggi pilar = Jumlah Unit Eksisting (skala logaritmik) · Posisi simbol agregat tingkat Kab/Kota',
+  rasio: 'Tinggi pilar = Kepadatan Fasilitas per 100.000 Jiwa · Posisi simbol agregat tingkat Kab/Kota'
 };
 
 const FAS_DESC = {
@@ -38,6 +38,13 @@ const FAS_DESC = {
 
 const fmtInt = (n) => new Intl.NumberFormat('id-ID').format(Math.round(n));
 const fmtDec = (n) => new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
+const tri = (val) => val < 0 ? '<span class="txt-neg">-</span>' : '';
+const fmtTriDec = (val, suf = '') => val < 0
+  ? `<span class="txt-neg">-${fmtDec(Math.abs(val))}${suf}</span>`
+  : `${fmtDec(val)}${suf}`;
+const fmtTriInt = (val, suf = '') => val < 0
+  ? `<span class="txt-neg">-${fmtInt(Math.abs(val))}${suf}</span>`
+  : `${fmtInt(val)}${suf}`;
 
 // Consistent filled/solid SVG icon library (zero outline/stroke)
 const ICONS = {
@@ -54,18 +61,46 @@ const ICONS = {
   building: '<path d="M4 3a1 1 0 011-1h6a1 1 0 011 1v4h3a1 1 0 011 1v9H3V3h1zm2 2v2h2V5H6zm0 4v2h2V9H6zm0 4v2h2v-2H6zm6-3v2h2v-2h-2zm0 4v2h2v-2h-2z"/>',
   clock: '<path d="M10 2a8 8 0 100 16 8 8 0 000-16zm1 8.4l3 1.8-.9 1.5L9 11.4V6h2v4.4z"/>',
   star: '<path d="M10 2.3l2.4 4.9 5.4.8-3.9 3.8.9 5.4L10 14.7l-4.8 2.5.9-5.4L2.2 8l5.4-.8L10 2.3z"/>',
-  target: '<path d="M10 2a8 8 0 100 16 8 8 0 000-16zm0 3a5 5 0 110 10 5 5 0 010-10zm0 3a2 2 0 100 4 2 2 0 000-4z"/>'
+  target: '<path d="M10 2a8 8 0 100 16 8 8 0 000-16zm0 3a5 5 0 110 10 5 5 0 010-10zm0 3a2 2 0 100 4 2 2 0 000-4z"/>',
+  factory: '<path d="M2 17V9l5 3V9l5 3V4h3v8l3-2v7H2zm4-2h2v-2H6v2zm4 0h2v-2h-2v2zm4 0h2v-2h-2v2z"/>',
+  shop: '<path d="M3 7l1.5-4h11L17 7v2a2 2 0 01-2 2h-.5a2 2 0 01-1.5-.7A2 2 0 0111.5 11h-3A2 2 0 017 10.3 2 2 0 015.5 11H5a2 2 0 01-2-2V7zm1 6h12v5H4v-5zm4 1v3h4v-3H8z"/>',
+  leaf: '<path d="M16.5 3.5C11 3.5 5 6.5 4 14c-.1.7.4 1.3 1.1 1.4 6.5.8 11.4-3.2 11.4-11.9zM6 15.5l6.5-6.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+  mine: '<path d="M3 16l5-9 3 5 2-3 4 7H3z"/>',
+  bolt: '<path d="M11 2L4 11h5l-1 7 8-9h-5l0-7z"/>',
+  drop: '<path d="M10 2.5C10 2.5 4.5 8.8 4.5 12.5a5.5 5.5 0 0011 0C15.5 8.8 10 2.5 10 2.5z"/>',
+  crane: '<path d="M4 17V4h12v2H9v11H4zm8-10h5l-2 4h-1v3h-2v-3h-1l1-4z"/>',
+  truck: '<path d="M2 6a1 1 0 011-1h9v8H2V6zm11 2h3l2 3v2h-5V8zM5.5 14a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm9 0a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/>',
+  bed: '<path d="M2 7h2v4h12a2 2 0 012 2v4h-2v-2H4v2H2V7zm3.5 2a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0z"/>',
+  wifi: '<path d="M10 14a2 2 0 100 4 2 2 0 000-4zm-4.2-2.2a6 6 0 018.4 0l-1.4 1.4a4 4 0 00-5.6 0l-1.4-1.4zm-2.8-2.8a10 10 0 0114 0l-1.4 1.4a8 8 0 00-11.2 0L3 9z"/>',
+  bank: '<path d="M10 2L2 6v2h16V6l-8-4zM4 10v5h2v-5H4zm5 0v5h2v-5H9zm5 0v5h2v-5h-2zM2 16v2h16v-2H2z"/>',
+  grad: '<path d="M10 3L1 7.5 10 12l7-3.5V14h2V7.5L10 3zm-5 7.5V14c0 1.7 2.2 3 5 3s5-1.3 5-3v-3.5l-5 2.5-5-2.5z"/>',
+  med: '<path d="M8 3h4v5h5v4h-5v5H8v-5H3V8h5V3z"/>',
+  pill: '<path d="M13.6 3.4a4 4 0 015.6 5.6l-6.6 6.6a4 4 0 01-5.6-5.6l6.6-6.6zm-2.2 5L9.2 10.6l2.8 2.8 2.2-2.2-2.8-2.8z"/>',
+  book: '<path d="M3 4a2 2 0 012-2h5v15H5a2 2 0 01-2-2V4zm8-2h4a2 2 0 012 2v11a2 2 0 01-2 2h-4V2z"/>'
 };
 const ico = (name) => `<svg class="ico" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+const SEK_ICON_MAP = {
+  A: 'leaf', B: 'mine', C: 'factory', D: 'bolt', E: 'drop', F: 'crane',
+  G: 'shop', H: 'truck', I: 'bed', J: 'wifi', K: 'bank', L: 'home',
+  'M,N': 'briefcase', O: 'bank', P: 'grad', Q: 'med', 'R,S,T,U': 'star'
+};
+const FAS_ICON_MAP = {
+  rs: 'med', puskesmas: 'med', klinik: 'med', apotek: 'pill',
+  sd: 'book', smp: 'book', sma: 'grad', pt: 'grad',
+  koperasi: 'shop', hotel: 'bed'
+};
+const sekIco = (kode) => ico(SEK_ICON_MAP[kode] || 'building');
+const fasIco = (kode) => ico(FAS_ICON_MAP[kode] || 'building');
 
 let DATA = null;
 let KEC_DATA = null;
 let selectedKecId = null;
 let currentLevel = 1; // 1 = Jawa Barat (27 Kab/Kota), 2 = Detail Kab/Kota terisolasi
-let activeTheme = 'sentralitas'; // 'sentralitas' | 'kependudukan'
+let activeTheme = 'sentralitas'; // 'sentralitas' | 'kependudukan' | 'perekonomian' | 'permukiman'
 let activeMapMetric = 'skor';
-const themeMetric = { sentralitas: 'skor', kependudukan: 'kepadatan' };
+const themeMetric = { sentralitas: 'skor', kependudukan: 'kepadatan', perekonomian: 'pdrb_adhb', permukiman: 'hunian' };
 let selectedW = null;
+let selectedSekKode = 'C';
 let activeLens = 'gap';
 let selectedFas = 'rs';
 let listMode = 'top5'; // 'top5' | 'all'
@@ -86,20 +121,53 @@ const adegan = new Adegan3D(
       }
     },
     onDrillDownWilayah: (w) => goToDetail(w),
-    onSelectFasilitas: (kode) => selectFasilitas(kode),
+    onSelectFasilitas: (kode) => {
+      if (activeTheme === 'perekonomian') selectSektorItem(kode);
+      else if (activeTheme === 'permukiman') selectPermIndicator(kode);
+      else selectFasilitas(kode);
+    },
     onSelectKecamatan: (kec) => selectKecamatanItem(kec)
   }
 );
 
+const OVERVIEW_FOOT = {
+  sentralitas: 'Drag untuk putar · Scroll untuk zoom · Klik kabupaten/kota untuk membuka diorama 10 fasilitas publik',
+  kependudukan: 'Drag untuk putar · Scroll untuk zoom · Klik kabupaten/kota untuk membuka peta 627 kecamatan & piramida penduduk',
+  perekonomian: 'Drag untuk putar · Scroll untuk zoom · Klik kabupaten/kota untuk membuka diorama 17 sektor PDRB',
+  permukiman: 'Drag untuk putar · Scroll untuk zoom · Klik kabupaten/kota untuk membuka diorama permukiman & infrastruktur jalan'
+};
+
+const THEME_SOURCES = {
+  sentralitas: 'Sumber: BPS Jabar Dalam Angka 2026 & Perda RTRW Prov. Jabar No. 9/2022',
+  kependudukan: 'Sumber: BPS Dalam Angka 2026 (Provinsi & 27 Kab/Kota Jawa Barat)',
+  perekonomian: 'Sumber: BPS Provinsi Jawa Barat — PDRB 17 Lapangan Usaha (2021–2025)',
+  permukiman: 'Sumber: BPS Jabar Dalam Angka 2026 (Perumahan & Infrastruktur Jalan)'
+};
+
 async function init() {
-  const res = await fetch('./data.json');
-  DATA = await res.json();
+  const statusEl = document.getElementById('app-status');
+  const statusTxt = document.getElementById('app-status-text');
+  const spinnerEl = document.getElementById('app-spinner');
+  const retryBtn = document.getElementById('btn-retry-load');
+  if (retryBtn) retryBtn.addEventListener('click', () => location.reload());
+
+  try {
+    const res = await fetch('./data.json');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    DATA = await res.json();
+  } catch (err) {
+    if (spinnerEl) spinnerEl.classList.add('hidden');
+    if (statusTxt) statusTxt.textContent = 'Gagal memuat data spasial. Periksa koneksi lalu coba lagi.';
+    if (retryBtn) retryBtn.classList.remove('hidden');
+    return;
+  }
 
   adegan.loadData(DATA);
 
   document.getElementById('kpi-wilayah').textContent = `${DATA.meta.jumlah_wilayah} Kab/Kota`;
   document.getElementById('kpi-penduduk').textContent = `${fmtInt(DATA.meta.total_penduduk)} Jiwa`;
   document.getElementById('kpi-sni').textContent = `${fmtDec(DATA.meta.rata_pemenuhan)}%`;
+  if (statusEl) statusEl.classList.add('hidden');
 
   renderTop5();
   bindControls();
@@ -142,7 +210,7 @@ function goToOverview(updateHash = true) {
   updateWilayahPreviewCard(selectedW);
   updateBreadcrumb();
   document.getElementById('foot-left').textContent =
-    'Drag untuk putar · Scroll untuk zoom · Klik kabupaten/kota untuk membuka detail fasilitas';
+    OVERVIEW_FOOT[activeTheme] || OVERVIEW_FOOT.sentralitas;
 
   if (updateHash && location.hash) {
     history.pushState(null, '', location.pathname);
@@ -151,8 +219,13 @@ function goToOverview(updateHash = true) {
 
 async function ensureKecData() {
   if (KEC_DATA) return KEC_DATA;
-  const res = await fetch('./kecamatan.json');
-  KEC_DATA = await res.json();
+  try {
+    const res = await fetch('./kecamatan.json');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    KEC_DATA = await res.json();
+  } catch (err) {
+    KEC_DATA = {};
+  }
   return KEC_DATA;
 }
 
@@ -188,7 +261,13 @@ async function goToDetail(w, updateHash = true) {
     if (depBadge) depBadge.textContent = d.dep_total ? `${fmtDec(d.dep_total)}%` : '—';
     if (depSub) depSub.textContent = d.dep_total ? (d.dep_total < 50 ? 'Bonus Demografi' : 'Transisi') : '—';
     document.getElementById('det-kec-lbl').innerHTML = `${ico('map')} Kecamatan`;
+    const kecSub = document.getElementById('det-kec-sub');
+    if (kecSub) kecSub.textContent = 'unit wilayah';
     document.getElementById('det-dep-lbl').innerHTML = `${ico('scale')} Ketergantungan`;
+    const depIco = document.getElementById('det-dep-icon');
+    if (depIco) depIco.setAttribute('aria-label', 'Pengertian Rasio Ketergantungan');
+    const depTip = document.getElementById('det-dep-tip');
+    if (depTip) depTip.innerHTML = '<strong>Rasio Ketergantungan</strong>Perbandingan penduduk usia non-produktif (0–14 &amp; 65+ th) per 100 penduduk usia produktif (15–64 th). Nilai di bawah 50% menandakan fase bonus demografi.';
     const pirBtnIco = document.getElementById('det-pir-btn-ico');
     if (pirBtnIco) pirBtnIco.innerHTML = ico('chart');
 
@@ -222,6 +301,97 @@ async function goToDetail(w, updateHash = true) {
     if (kecList.length) selectKecamatanItem(kecList[0], kecList);
     document.getElementById('foot-left').textContent =
       'Batas administratif kecamatan · Arahkan kursor atau klik kecamatan untuk melihat detail luas & kepadatan';
+  } else if (activeTheme === 'perekonomian') {
+    const eko = w.eko || {};
+    const kCol = { 1: '#1e3a5f', 2: '#3c6491', 3: '#6f94ba', 4: '#8ca9c9' };
+    ordeEl.textContent = `Klassen K${w.klassen || 4}`;
+    ordeEl.style.background = kCol[w.klassen] || '#3c6491';
+    if (rtrwWrap) rtrwWrap.classList.add('hidden');
+    if (demoMetaBox) demoMetaBox.classList.remove('hidden');
+    const pirCard = document.getElementById('mini-piramida-card');
+    if (pirCard) pirCard.classList.add('hidden');
+    viewDetail.classList.remove('is-kec-mode');
+
+    const kecSearchWrap = document.getElementById('kec-search-wrap');
+    if (kecSearchWrap) kecSearchWrap.classList.remove('hidden');
+    const kecInput = document.getElementById('kec-search');
+    if (kecInput) { kecInput.value = ''; kecInput.placeholder = 'Cari sektor lapangan usaha...'; kecInput.setAttribute('aria-label', 'Cari sektor lapangan usaha'); }
+    kecSearchQuery = '';
+
+    document.getElementById('det-kec-lbl').innerHTML = `${ico('target')} Spesialisasi (IS)`;
+    if (kecBadge) kecBadge.textContent = (eko.indeks_spesialisasi || 0).toFixed(2).replace('.', ',');
+    const kecSub = document.getElementById('det-kec-sub');
+    if (kecSub) kecSub.textContent = 'skala 0–1 (vs Jabar)';
+    document.getElementById('det-dep-lbl').innerHTML = `${ico('trending')} Daya Saing (D)`;
+    const ssD = eko.ss_d || 0;
+    const ssDT = (ssD / 1000);
+    if (depBadge) depBadge.innerHTML = fmtTriDec(ssDT, ' T');
+    const depSub = document.getElementById('det-dep-sub');
+    if (depSub) depSub.textContent = ssD >= 0 ? 'Kompetitif (21–25)' : 'Perlu Penguatan';
+    const depIcoE = document.getElementById('det-dep-icon');
+    if (depIcoE) depIcoE.setAttribute('aria-label', 'Pengertian Shift-Share Daya Saing Lokal');
+    const depTip = document.getElementById('det-dep-tip');
+    if (depTip) depTip.innerHTML = '<strong>Shift-Share Daya Saing Lokal (D)</strong>Komponen keunggulan kompetitif daerah periode 2021–2025 (ADHK). Nilai positif menandakan sektor lokal tumbuh lebih cepat dari rata-rata Provinsi Jawa Barat.';
+
+    detSub.classList.add('cols-5');
+    detSub.innerHTML = `
+      <div class="det-mcell"><span class="ico-lbl">${ico('wallet')} PDRB ADHB</span><strong>Rp ${fmtDec(eko.adhb25_t || 0)} T</strong></div>
+      <div class="det-mcell"><span class="ico-lbl">${ico('users')} PDRB/Kapita</span><strong>Rp ${fmtDec(eko.pdrb_kap_jt || 0)} Jt</strong></div>
+      <div class="det-mcell"><span class="ico-lbl">${ico('trending')} Laju 2025</span><strong>${fmtTriDec(eko.laju_25 || 0, '%')}</strong></div>
+      <div class="det-mcell"><span class="ico-lbl">${ico('building')} Dominan</span><strong>${eko.dom_nama || '—'} (${fmtDec(eko.dom_pct || 0)}%)</strong></div>
+      <div class="det-mcell"><span class="ico-lbl">${ico('star')} Sektor Basis</span><strong>${eko.basis_count || 0} / 17</strong></div>
+    `;
+    if (lensTabs) lensTabs.classList.add('hidden');
+    if (leftTitle) leftTitle.textContent = '17 Lapangan Usaha';
+
+    adegan.showKabKotaEkoDetail(w);
+    renderSektorList(w);
+    const firstSek = (eko.sektor && eko.sektor[0]) ? eko.sektor[0].kode : 'C';
+    selectSektorItem(firstSek);
+    document.getElementById('foot-left').textContent =
+      'Ukuran diorama proporsional terhadap kontribusi % PDRB 2025 · Klik model sektor atau daftar di kiri untuk analisis LQ & Shift-Share';
+  } else if (activeTheme === 'permukiman') {
+    const pm = w.permukiman || {};
+    const mantap = pm.jalan_mantap_pct || 80;
+    ordeEl.textContent = mantap >= 90 ? 'Jalan Sangat Mantap' : mantap >= 80 ? 'Jalan Mantap' : 'Perlu Perbaikan';
+    ordeEl.style.background = mantap >= 90 ? '#122b49' : mantap >= 80 ? '#326396' : '#6f94ba';
+    if (rtrwWrap) rtrwWrap.classList.add('hidden');
+    if (demoMetaBox) demoMetaBox.classList.remove('hidden');
+    const pirCard = document.getElementById('mini-piramida-card');
+    if (pirCard) pirCard.classList.add('hidden');
+    viewDetail.classList.remove('is-kec-mode');
+    const kecSearchWrap = document.getElementById('kec-search-wrap');
+    if (kecSearchWrap) kecSearchWrap.classList.add('hidden');
+
+    document.getElementById('det-kec-lbl').innerHTML = `${ico('map')} Kepadatan Jalan`;
+    if (kecBadge) kecBadge.textContent = `${fmtDec(pm.kepadatan_jalan || 0)}`;
+    const kecSub = document.getElementById('det-kec-sub');
+    if (kecSub) kecSub.textContent = 'km / km² wilayah';
+    document.getElementById('det-dep-lbl').innerHTML = `${ico('trending')} Jalan Mantap`;
+    if (depBadge) depBadge.textContent = `${fmtDec(mantap)}%`;
+    const depSub = document.getElementById('det-dep-sub');
+    if (depSub) depSub.textContent = `Aspal ${fmtDec(pm.jalan_aspal_pct || 0)}%`;
+    const depIcoP = document.getElementById('det-dep-icon');
+    if (depIcoP) depIcoP.setAttribute('aria-label', 'Pengertian Kemantapan Jalan');
+    const depTipP = document.getElementById('det-dep-tip');
+    if (depTipP) depTipP.innerHTML = '<strong>Kemantapan Jalan</strong>Persentase panjang jalan kondisi Baik dan Sedang terhadap total jalan Provinsi &amp; Kab/Kota (BPS 2026).';
+
+    detSub.classList.add('cols-5');
+    detSub.innerHTML = `
+      <div class="det-mcell"><span class="ico-lbl">${ico('home')} Milik Sendiri</span><strong>${fmtDec(pm.milik_sendiri_pct || 0)}%</strong></div>
+      <div class="det-mcell"><span class="ico-lbl">${ico('users')} Backlog</span><strong>${fmtInt(pm.backlog_kk || 0)} KK</strong></div>
+      <div class="det-mcell"><span class="ico-lbl">${ico('drop')} Air Minum</span><strong>${fmtDec(w.air_minum_pct || 0)}%</strong></div>
+      <div class="det-mcell"><span class="ico-lbl">${ico('building')} Sanitasi</span><strong>${fmtDec(w.sanitasi_pct || 0)}%</strong></div>
+      <div class="det-mcell"><span class="ico-lbl">${ico('map')} Total Jalan</span><strong>${fmtInt(pm.jalan_total || 0)} km</strong></div>
+    `;
+    if (lensTabs) lensTabs.classList.add('hidden');
+    if (leftTitle) leftTitle.textContent = '6 Indikator Permukiman';
+
+    adegan.showKabKotaPermDetail(w);
+    renderPermDetailList(w);
+    selectPermIndicator('milik');
+    document.getElementById('foot-left').textContent =
+      'Diorama 3D Permukiman & Infrastruktur Jalan · Klik model 3D atau daftar di kiri untuk rincian perumahan & kewenangan jalan';
   } else {
     ordeEl.textContent = ORDE_ROMAN[w.orde] || `Orde ${w.orde}`;
     ordeEl.style.background = ORDE_BG[w.orde] || '#7c95b0';
@@ -244,17 +414,17 @@ async function goToDetail(w, updateHash = true) {
     if (lensTabs) lensTabs.classList.remove('hidden');
     if (leftTitle) leftTitle.textContent = '10 Fasilitas Publik';
 
-    document.getElementById('fas-lbl-1').textContent = 'Eksisting';
+    document.getElementById('fas-lbl-1').innerHTML = `${ico('building')} Eksisting`;
     document.getElementById('fas-sub-1').textContent = 'unit tersedia';
-    document.getElementById('fas-lbl-2').textContent = 'Kebutuhan SNI';
+    document.getElementById('fas-lbl-2').innerHTML = `${ico('target')} Kebutuhan SNI`;
     document.getElementById('fas-sub-2').textContent = 'unit ideal';
-    document.getElementById('fas-lbl-3').textContent = 'Gap Fasilitas';
-    document.getElementById('fas-lbl-4').textContent = 'Skor Marshall';
+    document.getElementById('fas-lbl-3').innerHTML = `${ico('scale')} Gap Fasilitas`;
+    document.getElementById('fas-lbl-4').innerHTML = `${ico('star')} Skor Marshall`;
 
     adegan.showKabKotaDetail(w, activeLens);
     renderFasilitasList();
     selectFasilitas('rs');
-    document.getElementById('foot-left').textContent = FOOT_LENS[activeLens];
+    document.getElementById('foot-left').innerHTML = FOOT_LENS[activeLens];
   }
 
   updateBreadcrumb();
@@ -268,8 +438,10 @@ async function goToDetail(w, updateHash = true) {
 function updateBreadcrumb() {
   const bc = document.getElementById('breadcrumb');
   const btnReset = document.getElementById('btn-reset-root');
+  const btnGrav = document.getElementById('btn-gravity-toggle');
 
-  if (btnReset) btnReset.disabled = currentLevel === 1;
+  if (btnReset) btnReset.disabled = false;
+  if (btnGrav) btnGrav.classList.toggle('hidden', currentLevel !== 1 || activeTheme !== 'sentralitas');
   bc.innerHTML = '';
 
   const addCrumb = (label, isActive, onClick) => {
@@ -322,6 +494,22 @@ function renderTop5() {
     ipm: 'Top 5 IPM Tertinggi'
   };
 
+  const EKO_TITLES = {
+    pdrb_adhb: 'Top 5 PDRB Terbesar',
+    pdrb_kap: 'Top 5 PDRB / Kapita',
+    laju_eko: 'Top 5 Laju Ekonomi',
+    dom_sektor: 'Top 5 Skala Ekonomi',
+    klassen: 'Top 5 PDRB / Kapita'
+  };
+
+  const PERM_TITLES = {
+    hunian: 'Top 5 Backlog Hunian',
+    air_minum: 'Top 5 Air Minum Layak',
+    sanitasi: 'Top 5 Sanitasi Layak',
+    panjang_jalan: 'Top 5 Jalan Terpanjang',
+    kondisi_jalan: 'Top 5 Jalan Mantap'
+  };
+
   let ranked = [...DATA.wilayah];
   if (activeTheme === 'kependudukan') {
     const field = activeMapMetric;
@@ -330,6 +518,18 @@ function renderTop5() {
     } else {
       ranked.sort((a, b) => ((b.demo && b.demo[field]) || 0) - ((a.demo && a.demo[field]) || 0));
     }
+  } else if (activeTheme === 'perekonomian') {
+    const m = activeMapMetric;
+    if (m === 'pdrb_kap' || m === 'klassen') ranked.sort((a, b) => ((b.eko && b.eko.pdrb_kap_jt) || 0) - ((a.eko && a.eko.pdrb_kap_jt) || 0));
+    else if (m === 'laju_eko') ranked.sort((a, b) => ((b.eko && b.eko.laju_25) || 0) - ((a.eko && a.eko.laju_25) || 0));
+    else ranked.sort((a, b) => ((b.eko && b.eko.adhb25_t) || 0) - ((a.eko && a.eko.adhb25_t) || 0));
+  } else if (activeTheme === 'permukiman') {
+    const m = activeMapMetric;
+    if (m === 'air_minum') ranked.sort((a, b) => (b.air_minum_pct || 0) - (a.air_minum_pct || 0));
+    else if (m === 'sanitasi') ranked.sort((a, b) => (b.sanitasi_pct || 0) - (a.sanitasi_pct || 0));
+    else if (m === 'panjang_jalan') ranked.sort((a, b) => ((b.permukiman && b.permukiman.jalan_total) || 0) - ((a.permukiman && a.permukiman.jalan_total) || 0));
+    else if (m === 'kondisi_jalan') ranked.sort((a, b) => ((b.permukiman && b.permukiman.jalan_mantap_pct) || 0) - ((a.permukiman && a.permukiman.jalan_mantap_pct) || 0));
+    else ranked.sort((a, b) => ((b.permukiman && b.permukiman.backlog_pct) || 0) - ((a.permukiman && a.permukiman.backlog_pct) || 0));
   }
   const rankMap = new Map(ranked.map((w, i) => [w.kode, i + 1]));
 
@@ -349,8 +549,14 @@ function renderTop5() {
 
   if (titleEl) {
     titleEl.textContent = listMode === 'all'
-      ? 'Daftar 27 Kab/Kota (Urutan BPS)'
-      : (activeTheme === 'kependudukan' ? (DEMO_TITLES[activeMapMetric] || 'Top 5 Kependudukan') : 'Top 5 Pusat Pelayanan');
+      ? 'Daftar 27 Kab/Kota'
+      : (activeTheme === 'kependudukan'
+        ? (DEMO_TITLES[activeMapMetric] || 'Top 5 Kependudukan')
+        : activeTheme === 'perekonomian'
+          ? (EKO_TITLES[activeMapMetric] || 'Top 5 Perekonomian')
+          : activeTheme === 'permukiman'
+            ? (PERM_TITLES[activeMapMetric] || 'Top 5 Permukiman')
+            : 'Top 5 Pusat Pelayanan');
   }
   if (searchWrap) searchWrap.classList.toggle('hidden', listMode !== 'all');
   ol.classList.toggle('scrollable', listMode === 'all');
@@ -361,20 +567,58 @@ function renderTop5() {
   }
 
   items.forEach((w, idx) => {
-    const tierRank = activeTheme === 'kependudukan' ? (rankMap.get(w.kode) || 27) : w.peringkat;
+    const tierRank = (activeTheme === 'kependudukan' || activeTheme === 'perekonomian' || activeTheme === 'permukiman') ? (rankMap.get(w.kode) || 27) : w.peringkat;
     const displayNum = listMode === 'all' ? (pool.findIndex(x => x.kode === w.kode) + 1) : tierRank;
     const d = w.demo || {};
+    const eko = w.eko || {};
+    const pm = w.permukiman || {};
     let rightTop = fmtDec(w.skor);
     let rightSub = `SNI ${fmtDec(w.pemenuhan)}%`;
     let badgeBg = ORDE_BG[w.orde] || '#1e3a5f';
 
-    if (activeTheme === 'kependudukan') {
-      badgeBg = tierRank <= 5 ? '#1e3a5f' : tierRank <= 12 ? '#3c6491' : tierRank <= 20 ? '#6f94ba' : '#8ca9c9';
+    if (activeTheme === 'permukiman') {
+      badgeBg = tierRank <= 5 ? '#122b49' : tierRank <= 12 ? '#326396' : tierRank <= 20 ? '#6f94ba' : '#8ca9c9';
+      if (activeMapMetric === 'air_minum') {
+        rightTop = `${fmtDec(w.air_minum_pct || 0)}%`;
+        rightSub = `Sanitasi ${fmtDec(w.sanitasi_pct || 0)}%`;
+      } else if (activeMapMetric === 'sanitasi') {
+        rightTop = `${fmtDec(w.sanitasi_pct || 0)}%`;
+        rightSub = `Air ${fmtDec(w.air_minum_pct || 0)}%`;
+      } else if (activeMapMetric === 'panjang_jalan') {
+        rightTop = `${fmtInt(pm.jalan_total || 0)} km`;
+        rightSub = `<span class="rank-pill">${fmtDec(pm.kepadatan_jalan || 0)}</span><span>km/km²</span>`;
+      } else if (activeMapMetric === 'kondisi_jalan') {
+        rightTop = `${fmtDec(pm.jalan_mantap_pct || 0)}%`;
+        rightSub = `Aspal ${fmtDec(pm.jalan_aspal_pct || 0)}%`;
+      } else {
+        rightTop = `${fmtDec(pm.backlog_pct || 0)}%`;
+        rightSub = `<span class="ico-lbl">${ico('home')}${fmtInt(pm.backlog_kk || 0)} KK</span>`;
+      }
+    } else if (activeTheme === 'perekonomian') {
+      badgeBg = tierRank <= 5 ? '#122b49' : tierRank <= 12 ? '#326396' : tierRank <= 20 ? '#6f94ba' : '#8ca9c9';
+      if (activeMapMetric === 'pdrb_kap') {
+        rightTop = `Rp ${fmtDec(eko.pdrb_kap_jt || 0)} Jt`;
+        rightSub = `ADHB Rp ${fmtDec(eko.adhb25_t || 0)} T`;
+      } else if (activeMapMetric === 'laju_eko') {
+        rightTop = fmtTriDec(eko.laju_25 || 0, '%');
+        rightSub = `CAGR ${fmtTriDec(eko.cagr_21_25 || 0, '%')}`;
+      } else if (activeMapMetric === 'dom_sektor') {
+        rightTop = `${sekIco(eko.dom_kode)} ${eko.dom_nama || '—'}`;
+        rightSub = `<span class="rank-pill">${fmtDec(eko.dom_pct || 0)}%</span><span>Rp ${fmtDec(eko.adhb25_t || 0)} T</span>`;
+      } else if (activeMapMetric === 'klassen') {
+        rightTop = `Kuadran ${w.klassen || 4}`;
+        rightSub = `<span class="rank-pill">${fmtTriDec(eko.laju_25 || 0, '%')}</span><span>Rp ${fmtDec(eko.pdrb_kap_jt || 0)} Jt</span>`;
+      } else {
+        rightTop = `Rp ${fmtDec(eko.adhb25_t || 0)} T`;
+        rightSub = `<span class="rank-pill" title="Kontribusi terhadap PDRB Provinsi Jawa Barat">${fmtDec(eko.share_jabar || 0)}%</span>`;
+      }
+    } else if (activeTheme === 'kependudukan') {
+      badgeBg = tierRank <= 5 ? '#122b49' : tierRank <= 12 ? '#326396' : tierRank <= 20 ? '#6f94ba' : '#8ca9c9';
       if (activeMapMetric === 'kepadatan') {
         rightTop = `${fmtInt(d.kepadatan)}/km²`;
-        rightSub = `${fmtInt(w.penduduk)} · ${fmtDec(d.dist_pct)}%`;
+        rightSub = `<span class="rank-pill">${fmtDec(d.dist_pct)}%</span><span class="ico-lbl">${ico('users')}${fmtDec(w.penduduk / 1e6)} Jt</span>`;
       } else if (activeMapMetric === 'laju') {
-        rightTop = `+${fmtDec(d.laju)}%`;
+        rightTop = fmtTriDec(d.laju || 0, '%');
         rightSub = `Dist. ${fmtDec(d.dist_pct)}%`;
       } else if (activeMapMetric === 'rasio_jk') {
         rightTop = fmtDec(d.rasio_jk);
@@ -428,6 +672,17 @@ function updateWilayahPreviewCard(w) {
     const kepRank = getDemoRank(w, 'kepadatan');
     ordeEl.textContent = kepRank <= 5 ? 'Sangat Padat' : kepRank <= 13 ? 'Padat' : 'Moderat';
     ordeEl.style.background = kepRank <= 5 ? '#1e3a5f' : kepRank <= 13 ? '#3c6491' : '#6f94ba';
+    if (selRtrwWrap) selRtrwWrap.classList.add('hidden');
+  } else if (activeTheme === 'perekonomian') {
+    const kCol = { 1: '#1e3a5f', 2: '#3c6491', 3: '#6f94ba', 4: '#8ca9c9' };
+    ordeEl.textContent = `Klassen K${w.klassen || 4}`;
+    ordeEl.style.background = kCol[w.klassen] || '#3c6491';
+    if (selRtrwWrap) selRtrwWrap.classList.add('hidden');
+  } else if (activeTheme === 'permukiman') {
+    const pm = w.permukiman || {};
+    const mantap = pm.jalan_mantap_pct || 80;
+    ordeEl.textContent = mantap >= 90 ? 'Jalan Sangat Mantap' : mantap >= 80 ? 'Jalan Mantap' : 'Perlu Perbaikan';
+    ordeEl.style.background = mantap >= 90 ? '#122b49' : mantap >= 80 ? '#326396' : '#6f94ba';
     if (selRtrwWrap) selRtrwWrap.classList.add('hidden');
   } else {
     ordeEl.textContent = ORDE_ROMAN[w.orde] || `Orde ${w.orde}`;
@@ -504,11 +759,15 @@ function updateWilayahPreviewCard(w) {
     document.getElementById('demo-kepadatan').textContent = `${fmtInt(d.kepadatan)}/km²`;
     document.getElementById('demo-kep-rank').textContent = `#${kepRank} terpadat dari 27`;
 
-    document.getElementById('demo-rjk-txt').textContent = `Rasio JK ${fmtDec(d.rasio_jk)}`;
+    const sexTitle = document.getElementById('demo-sex-title');
+    if (sexTitle) sexTitle.innerHTML = `${ico('users')} Sex Ratio (L / 100 P)`;
+    document.getElementById('demo-rjk-txt').textContent = fmtDec(d.rasio_jk);
     document.getElementById('demo-bar-m').style.width = `${pctL.toFixed(1)}%`;
     document.getElementById('demo-bar-f').style.width = `${pctP.toFixed(1)}%`;
-    document.getElementById('demo-laki-lbl').textContent = `L: ${fmtInt(d.laki)} (${fmtDec(pctL)}%)`;
-    document.getElementById('demo-perem-lbl').textContent = `P: ${fmtInt(d.perempuan)} (${fmtDec(pctP)}%)`;
+    document.getElementById('demo-laki-num').textContent = fmtInt(d.laki);
+    document.getElementById('demo-laki-pct').textContent = `${fmtDec(pctL)}%`;
+    document.getElementById('demo-perem-num').textContent = fmtInt(d.perempuan);
+    document.getElementById('demo-perem-pct').textContent = `${fmtDec(pctP)}%`;
 
     document.getElementById('demo-chips').innerHTML = `
       <div class="socio-chip"><span class="ico-lbl">${ico('trending')} Laju Tumbuh</span><strong>+${fmtDec(d.laju)}%</strong><small>per tahun (2020–2025)</small></div>
@@ -521,10 +780,11 @@ function updateWilayahPreviewCard(w) {
       <div class="socio-chip" style="grid-column: span 2"><span class="ico-lbl">${ico('wallet')} UMK 2026</span><strong>Rp ${fmtInt(d.umk)}</strong><small>Peringkat #${umkRank} tertinggi dari 27 Kab/Kota</small></div>
     `;
 
+    const cleanBonus = (d.status_bonus || '').replace(/Window of Opportunity/i, 'Bonus Demografi');
     const demoKv = [
       ['Rasio Ketergantungan', d.dep_total ? `${fmtDec(d.dep_total)}% (${d.tipe_piramida || 'Stasioner'})` : '—'],
       ['Usia Produktif (15–64)', d.pct_produktif ? `${fmtDec(d.pct_produktif)}% · Lansia ${fmtDec(d.pct_lansia)}%` : '—'],
-      ['Indeks Penuaan', d.indeks_penuaan ? `${fmtDec(d.indeks_penuaan)} · ${d.status_bonus || ''}` : '—'],
+      ['Indeks Penuaan', d.indeks_penuaan ? `${fmtDec(d.indeks_penuaan)}${cleanBonus ? ` (${cleanBonus})` : ''}` : '—'],
       ['Peringkat UMK 2026', `#${umkRank} tertinggi`]
     ];
     document.getElementById('demo-highlight').innerHTML = demoKv
@@ -535,6 +795,375 @@ function updateWilayahPreviewCard(w) {
     const btnPir = document.getElementById('btn-open-piramida');
     if (btnPir) btnPir.textContent = `Piramida ${w.nama} ↗`;
   }
+
+  // Also populate Perekonomian right card body
+  const eko = w.eko || {};
+  const ekoAdhbEl = document.getElementById('eko-adhb');
+  if (ekoAdhbEl && eko.adhb25_t) {
+    const adhbRank = [...DATA.wilayah].sort((a, b) => ((b.eko && b.eko.adhb25_t) || 0) - ((a.eko && a.eko.adhb25_t) || 0)).findIndex(x => x.kode === w.kode) + 1;
+    document.getElementById('eko-lbl-1').innerHTML = `${ico('wallet')} PDRB ADHB 2025`;
+    document.getElementById('eko-lbl-2').innerHTML = `${ico('users')} PDRB / Kapita`;
+    ekoAdhbEl.textContent = `Rp ${fmtDec(eko.adhb25_t)} T`;
+    document.getElementById('eko-share').textContent = `${fmtDec(eko.share_jabar)}% Jabar (#${adhbRank})`;
+    document.getElementById('eko-kap').textContent = `Rp ${fmtDec(eko.pdrb_kap_jt)} Jt`;
+    document.getElementById('eko-laju').innerHTML = `Laju 2025 ${fmtTriDec(eko.laju_25 || 0, '%')}`;
+
+    document.getElementById('eko-dom-txt').textContent = `${eko.dom_nama} (${fmtDec(eko.dom_pct)}%)`;
+    document.getElementById('eko-3sec-bar').innerHTML = `
+      <div class="age-seg-muda" style="width:${eko.primer_pct}%"></div>
+      <div class="age-seg-prod" style="width:${eko.sekunder_pct}%"></div>
+      <div class="age-seg-lansia" style="width:${eko.tersier_pct}%"></div>
+    `;
+    document.getElementById('eko-3sec-leg').innerHTML = `
+      <span>Primer <b>${fmtDec(eko.primer_pct)}%</b></span>
+      <span>Sekunder <b>${fmtDec(eko.sekunder_pct)}%</b></span>
+      <span>Tersier <b>${fmtDec(eko.tersier_pct)}%</b></span>
+    `;
+
+    const ssDT = (eko.ss_d || 0) / 1000;
+    document.getElementById('eko-chips').innerHTML = `
+      <div class="socio-chip"><span class="ico-lbl">${ico('star')} Basis &amp; Unggulan</span><strong>${eko.basis_count} / 17</strong><small>${eko.unggulan_count || 0} unggulan (SLQ &amp; DLQ &gt; 1)</small></div>
+      <div class="socio-chip"><span class="ico-lbl">${ico('scale')} Diversifikasi (HHI)</span><strong>${(eko.hhi || 0).toFixed(2).replace('.', ',')}</strong><small>${eko.hhi_status || 'Sedang'}</small></div>
+      <div class="socio-chip"><span class="ico-lbl">${ico('trending')} Daya Saing (D)</span><strong>${fmtTriDec(ssDT, ' T')}</strong><small>Shift-Share 2021–2025</small></div>
+      <div class="socio-chip"><span class="ico-lbl">${ico('target')} Spesialisasi (IS)</span><strong>${(eko.indeks_spesialisasi || 0).toFixed(2).replace('.', ',')}</strong><small>0 = mirip Jabar</small></div>
+    `;
+
+    const ssNT = (eko.ss_n || 0) / 1000;
+    const ssPT = (eko.ss_p || 0) / 1000;
+    const ekoKv = [
+      ['Tipologi Klassen', (w.klassen_label || '').replace('Kuadran ', 'K')],
+      ['CAGR 2021–2025', `${fmtTriDec(eko.cagr_21_25 || 0, '%')} / tahun`],
+      ['Provincial Share (N)', `${tri(ssNT)}Rp ${fmtDec(Math.abs(ssNT))} T`],
+      ['Bauran Industri (P)', `${tri(ssPT)}Rp ${fmtDec(Math.abs(ssPT))} T`]
+    ];
+    document.getElementById('eko-highlight').innerHTML = ekoKv
+      .map(([k, v]) => `<div class="kv-row"><span class="kv-k">${k}</span><span class="kv-v">${v}</span></div>`)
+      .join('');
+    const btnEkoDet = document.getElementById('btn-open-eko-detail');
+    if (btnEkoDet) btnEkoDet.textContent = `Buka Diorama Sektor ${fullName} →`;
+    const btnEkoMod = document.getElementById('btn-open-eko-modal');
+    if (btnEkoMod) btnEkoMod.textContent = `Analisis Ekonomi ${w.nama} ↗`;
+  }
+
+  // Also populate Permukiman & Jalan right card body
+  const pm = w.permukiman || {};
+  const permMilikEl = document.getElementById('perm-milik');
+  if (permMilikEl && pm.jalan_total !== undefined) {
+    document.getElementById('perm-lbl-1').innerHTML = `${ico('home')} Milik Sendiri`;
+    document.getElementById('perm-lbl-2').innerHTML = `${ico('map')} Panjang Jalan`;
+    permMilikEl.textContent = `${fmtDec(pm.milik_sendiri_pct || 0)}%`;
+    document.getElementById('perm-backlog').textContent = `Backlog ${fmtInt(pm.backlog_kk || 0)} KK (${fmtDec(pm.backlog_pct || 0)}%)`;
+    document.getElementById('perm-jalan').textContent = `${fmtInt(pm.jalan_total || 0)} km`;
+    document.getElementById('perm-kep-jalan').textContent = `Kepadatan ${fmtDec(pm.kepadatan_jalan || 0)} km/km²`;
+
+    const jTot = Math.max(0.1, pm.jalan_total || 1);
+    const pNas = ((pm.jalan_nasional || 0) / jTot) * 100;
+    const pProv = ((pm.jalan_provinsi || 0) / jTot) * 100;
+    const pKab = Math.max(0, 100 - pNas - pProv);
+    document.getElementById('perm-jtot-txt').textContent = `${fmtInt(pm.jalan_total || 0)} km`;
+    document.getElementById('perm-jalan-bar').innerHTML = `
+      <div class="age-seg-prod" style="width:${pNas.toFixed(1)}%"></div>
+      <div class="age-seg-muda" style="width:${pProv.toFixed(1)}%"></div>
+      <div class="age-seg-lansia" style="width:${pKab.toFixed(1)}%"></div>
+    `;
+    document.getElementById('perm-jalan-leg').innerHTML = `
+      <span>Nas <b>${fmtDec(pm.jalan_nasional || 0)}</b></span>
+      <span>Prov <b>${fmtDec(pm.jalan_provinsi || 0)}</b></span>
+      <span>Kab/Kota <b>${fmtInt(pm.jalan_kabkot || 0)} km</b></span>
+    `;
+
+    document.getElementById('perm-chips').innerHTML = `
+      <div class="socio-chip"><span class="ico-lbl">${ico('drop')} Air Minum Layak</span><strong>${fmtDec(w.air_minum_pct || 0)}%</strong><small>rumah tangga (2025)</small></div>
+      <div class="socio-chip"><span class="ico-lbl">${ico('building')} Sanitasi Layak</span><strong>${fmtDec(w.sanitasi_pct || 0)}%</strong><small>rumah tangga (2025)</small></div>
+      <div class="socio-chip"><span class="ico-lbl">${ico('grid')} Luas ≥ 50 m²</span><strong>${fmtDec(pm.luas_ge50_pct || 0)}%</strong><small>≤19 m²: ${fmtDec(pm.luas_le19 || 0)}%</small></div>
+      <div class="socio-chip"><span class="ico-lbl">${ico('trending')} Jalan Mantap</span><strong>${fmtDec(pm.jalan_mantap_pct || 0)}%</strong><small>Aspal ${fmtDec(pm.jalan_aspal_pct || 0)}%</small></div>
+    `;
+
+    const permKv = [
+      ['Jalan Nasional', `${fmtDec(pm.jalan_nasional || 0)} km`],
+      ['Jalan Provinsi', `${fmtDec(pm.jalan_provinsi || 0)} km`],
+      ['Jalan Kab/Kota', `${fmtInt(pm.jalan_kabkot || 0)} km`],
+      ['Rusak & Rusak Berat', `${fmtDec((pm.jalan_rusak || 0) + (pm.jalan_rusak_berat || 0))} km`]
+    ];
+    document.getElementById('perm-highlight').innerHTML = permKv
+      .map(([k, v]) => `<div class="kv-row"><span class="kv-k">${k}</span><span class="kv-v">${v}</span></div>`)
+      .join('');
+    const btnPerm = document.getElementById('btn-open-perm-modal');
+    if (btnPerm) btnPerm.textContent = `Buka Diorama Permukiman ${w.nama} →`;
+  }
+}
+
+function getPermIndicators(w) {
+  const pm = w.permukiman || {};
+  const pmProv = (DATA && DATA.meta && DATA.meta.permukiman) || {};
+  const provMilik = pmProv.milik_sendiri_pct || 83.64;
+  const provAir = pmProv.air_minum_pct || 95.6;
+  const provSan = pmProv.sanitasi_pct || 75.2;
+  const provMantap = pmProv.jalan_mantap_pct || 84.8;
+  const diffLbl = (v, ref) => {
+    const d = v - ref;
+    return d >= 0 ? `+${fmtDec(d)}% di atas Jabar` : `${fmtDec(Math.abs(d))}% di bawah Jabar`;
+  };
+  return [
+    {
+      kode: 'milik', ikon: 'home', nama: 'Hunian Milik Sendiri', kategori: 'Perumahan', warna: '#122b49',
+      valShort: `${fmtDec(pm.milik_sendiri_pct || 0)}%`, barPct: pm.milik_sendiri_pct || 0,
+      status: diffLbl(pm.milik_sendiri_pct || 0, provMilik),
+      refLine: `Status kepemilikan & distribusi luas lantai rumah (rata-rata Jabar ${fmtDec(provMilik)}%)`,
+      s1: ['Milik Sendiri', `${fmtDec(pm.milik_sendiri_pct || 0)}%`, 'rumah tangga'],
+      s2: ['Kontrak / Sewa', `${fmtDec(pm.kontrak_sewa_pct || 0)}%`, `Lainnya ${fmtDec(pm.lainnya_milik_pct || 0)}%`],
+      s3: ['Luas ≥ 50 m²', `${fmtDec(pm.luas_ge50_pct || 0)}%`, `150+ m²: ${fmtDec(pm.luas_150p || 0)}%`],
+      s4: ['Luas ≤ 19 m²', `${fmtDec(pm.luas_le19 || 0)}%`, `20–49 m²: ${fmtDec(pm.luas_20_49 || 0)}%`],
+      kv: [
+        ['Luas ≤ 19 m²', `${fmtDec(pm.luas_le19 || 0)}%`],
+        ['Luas 20–49 m²', `${fmtDec(pm.luas_20_49 || 0)}%`],
+        ['Luas 50–99 m²', `${fmtDec(pm.luas_50_99 || 0)}%`],
+        ['Luas ≥ 100 m²', `${fmtDec((pm.luas_100_149 || 0) + (pm.luas_150p || 0))}%`]
+      ]
+    },
+    {
+      kode: 'backlog', ikon: 'users', nama: 'Backlog Hunian', kategori: 'Perumahan', warna: '#326396',
+      valShort: `${fmtDec(pm.backlog_pct || 0)}%`, barPct: Math.min(100, (pm.backlog_pct || 0) * 2.2),
+      status: diffLbl(pm.backlog_pct || 0, 100 - provMilik),
+      refLine: `Estimasi kebutuhan rumah (KK belum menempati rumah milik sendiri)`,
+      s1: ['Backlog (%)', `${fmtDec(pm.backlog_pct || 0)}%`, 'belum milik sendiri'],
+      s2: ['Estimasi KK', `${fmtInt(pm.backlog_kk || 0)}`, `dari ${fmtInt(pm.kk || 0)} KK`],
+      s3: ['Kontrak / Sewa', `${fmtDec(pm.kontrak_sewa_pct || 0)}%`, 'rumah tangga'],
+      s4: ['Bebas Sewa/Lain', `${fmtDec(pm.lainnya_milik_pct || 0)}%`, 'menumpang/dinas'],
+      kv: [
+        ['Total Kepala Keluarga', `${fmtInt(pm.kk || 0)} KK`],
+        ['Estimasi Backlog', `${fmtInt(pm.backlog_kk || 0)} KK`],
+        ['Rata-rata Backlog Jabar', `${fmtDec(100 - provMilik)}%`]
+      ]
+    },
+    {
+      kode: 'air', ikon: 'drop', nama: 'Air Minum Layak', kategori: 'Infrastruktur Dasar', warna: '#2c6da3',
+      valShort: `${fmtDec(w.air_minum_pct || 0)}%`, barPct: w.air_minum_pct || 0,
+      status: diffLbl(w.air_minum_pct || 0, provAir),
+      refLine: `Persentase rumah tangga dengan akses sumber air minum layak (Jabar ${fmtDec(provAir)}%)`,
+      s1: ['Air Layak 2025', `${fmtDec(w.air_minum_pct || 0)}%`, 'rumah tangga'],
+      s2: ['Gap ke 100%', `${fmtDec(Math.max(0, 100 - (w.air_minum_pct || 0)))}%`, 'belum terlayani'],
+      s3: ['Sanitasi Layak', `${fmtDec(w.sanitasi_pct || 0)}%`, 'rumah tangga'],
+      s4: ['Penduduk', `${fmtDec(w.penduduk / 1e6)} Jt`, `${fmtInt(pm.kk || 0)} KK`],
+      kv: [
+        ['Akses Air Minum Layak', `${fmtDec(w.air_minum_pct || 0)}%`],
+        ['Rata-rata Provinsi Jabar', `${fmtDec(provAir)}%`]
+      ]
+    },
+    {
+      kode: 'sanitasi', ikon: 'building', nama: 'Sanitasi Layak', kategori: 'Infrastruktur Dasar', warna: '#3b8265',
+      valShort: `${fmtDec(w.sanitasi_pct || 0)}%`, barPct: w.sanitasi_pct || 0,
+      status: diffLbl(w.sanitasi_pct || 0, provSan),
+      refLine: `Persentase rumah tangga dengan akses fasilitas sanitasi layak (Jabar ${fmtDec(provSan)}%)`,
+      s1: ['Sanitasi 2025', `${fmtDec(w.sanitasi_pct || 0)}%`, 'rumah tangga'],
+      s2: ['Gap ke 100%', `${fmtDec(Math.max(0, 100 - (w.sanitasi_pct || 0)))}%`, 'belum layak'],
+      s3: ['Air Minum', `${fmtDec(w.air_minum_pct || 0)}%`, 'rumah tangga'],
+      s4: ['Kepadatan', `${fmtInt(w.kepadatan || 0)}`, 'jiwa / km²'],
+      kv: [
+        ['Akses Sanitasi Layak', `${fmtDec(w.sanitasi_pct || 0)}%`],
+        ['Rata-rata Provinsi Jabar', `${fmtDec(provSan)}%`]
+      ]
+    },
+    {
+      kode: 'jalan', ikon: 'map', nama: 'Jaringan Jalan', kategori: 'Transportasi', warna: '#1e3a5f',
+      valShort: `${fmtInt(pm.jalan_total || 0)} km`, barPct: Math.min(100, ((pm.jalan_total || 0) / 2500) * 100),
+      status: `${fmtDec(pm.kepadatan_jalan || 0)} km/km²`,
+      refLine: `Panjang jalan menurut tingkat kewenangan pemerintahan (non-tol)`,
+      s1: ['Total Jalan', `${fmtInt(pm.jalan_total || 0)} km`, 'non-tol (2025*)'],
+      s2: ['Jalan Nasional', `${fmtDec(pm.jalan_nasional || 0)} km`, 'kewenangan Pusat'],
+      s3: ['Jalan Provinsi', `${fmtDec(pm.jalan_provinsi || 0)} km`, 'kewenangan Jabar'],
+      s4: ['Jalan Kab/Kota', `${fmtInt(pm.jalan_kabkot || 0)} km`, `${fmtDec(pm.kepadatan_jalan || 0)} km/km²`],
+      kv: [
+        ['Jalan Nasional', `${fmtDec(pm.jalan_nasional || 0)} km`],
+        ['Jalan Provinsi', `${fmtDec(pm.jalan_provinsi || 0)} km`],
+        ['Jalan Kab/Kota', `${fmtInt(pm.jalan_kabkot || 0)} km`],
+        ['Rasio / 10rb Jiwa', `${fmtDec(pm.jalan_per_10rb || 0)} km`]
+      ]
+    },
+    {
+      kode: 'kondisi', ikon: 'trending', nama: 'Kondisi Jalan Mantap', kategori: 'Transportasi', warna: '#5279a3',
+      valShort: `${fmtDec(pm.jalan_mantap_pct || 0)}%`, barPct: pm.jalan_mantap_pct || 0,
+      status: diffLbl(pm.jalan_mantap_pct || 0, provMantap),
+      refLine: `Kondisi & jenis permukaan jalan Provinsi + Kab/Kota (Jabar ${fmtDec(provMantap)}%)`,
+      s1: ['Jalan Mantap', `${fmtDec(pm.jalan_mantap_pct || 0)}%`, 'Baik + Sedang'],
+      s2: ['Jalan Beraspal', `${fmtDec(pm.jalan_aspal_pct || 0)}%`, `${fmtInt(pm.jalan_aspal || 0)} km`],
+      s3: ['Kondisi Baik', `${fmtInt(pm.jalan_baik || 0)} km`, `Sedang ${fmtInt(pm.jalan_sedang || 0)} km`],
+      s4: ['Rusak & Berat', `${fmtDec((pm.jalan_rusak || 0) + (pm.jalan_rusak_berat || 0))} km`, `Berat ${fmtDec(pm.jalan_rusak_berat || 0)} km`],
+      kv: [
+        ['Baik', `${fmtDec(pm.jalan_baik || 0)} km`],
+        ['Sedang', `${fmtDec(pm.jalan_sedang || 0)} km`],
+        ['Rusak', `${fmtDec(pm.jalan_rusak || 0)} km`],
+        ['Rusak Berat', `${fmtDec(pm.jalan_rusak_berat || 0)} km`]
+      ]
+    }
+  ];
+}
+
+function renderPermDetailList(w) {
+  const ul = document.getElementById('list-fasilitas');
+  ul.innerHTML = '';
+  document.getElementById('det-lens-hint').textContent = 'Hunian, Air, Sanitasi & Jalan';
+  const items = getPermIndicators(w);
+  for (const it of items) {
+    const li = document.createElement('li');
+    li.className = `fas-item ${it.kode === selectedFas ? 'active' : ''}`;
+    li.dataset.kode = it.kode;
+    li.innerHTML = `
+      <div class="fas-top">
+        <span class="fas-left">
+          <span class="fas-ico-wrap" style="color:${it.warna}">${ico(it.ikon)}</span>
+          <span class="fas-name">${it.nama}</span>
+        </span>
+        <span class="fas-val">${it.valShort}</span>
+      </div>
+      <div class="fas-bar-track">
+        <div class="fas-bar-fill" style="width:${Math.min(100, it.barPct).toFixed(1)}%;background:${it.warna}"></div>
+      </div>
+    `;
+    li.addEventListener('click', () => selectPermIndicator(it.kode));
+    ul.appendChild(li);
+  }
+}
+
+function selectPermIndicator(kode) {
+  selectedFas = kode;
+  adegan.selectFasilitas(kode);
+  document.querySelectorAll('.fas-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.kode === kode);
+  });
+  const it = getPermIndicators(selectedW).find(x => x.kode === kode);
+  if (!it) return;
+
+  document.getElementById('fas-kat').textContent = it.kategori;
+  const stBadge = document.getElementById('fas-status');
+  stBadge.textContent = it.status;
+  stBadge.className = 'status-badge badge-surplus';
+
+  document.getElementById('fas-nama').textContent = it.nama;
+  document.getElementById('fas-sni-ref').textContent = it.refLine;
+
+  document.getElementById('fas-lbl-1').innerHTML = `${ico(it.ikon)} ${it.s1[0]}`;
+  document.getElementById('fas-eks').textContent = it.s1[1];
+  document.getElementById('fas-sub-1').textContent = it.s1[2];
+
+  document.getElementById('fas-lbl-2').innerHTML = `${ico('target')} ${it.s2[0]}`;
+  document.getElementById('fas-butuh').textContent = it.s2[1];
+  document.getElementById('fas-sub-2').textContent = it.s2[2];
+
+  document.getElementById('fas-lbl-3').innerHTML = `${ico('chart')} ${it.s3[0]}`;
+  document.getElementById('fas-gap').textContent = it.s3[1];
+  document.getElementById('fas-pct').textContent = it.s3[2];
+
+  document.getElementById('fas-lbl-4').innerHTML = `${ico('scale')} ${it.s4[0]}`;
+  document.getElementById('fas-skor').textContent = it.s4[1];
+  document.getElementById('fas-rasio').textContent = it.s4[2];
+
+  document.getElementById('fas-desc').innerHTML = `
+    <div class="highlight-row" style="margin:0">
+      ${it.kv.map(([k, v]) => `<div class="kv-row"><span class="kv-k">${k}</span><span class="kv-v">${v}</span></div>`).join('')}
+    </div>
+  `;
+  document.getElementById('fas-note').textContent =
+    'Klik model 3D di peta atau daftar 6 indikator permukiman di kiri untuk melihat rincian lainnya.';
+}
+
+function renderSektorList(w) {
+  const ul = document.getElementById('list-fasilitas');
+  ul.innerHTML = '';
+  document.getElementById('det-lens-hint').textContent = 'Kontribusi PDRB ADHB 2025 & LQ';
+
+  const sekMetaMap = new Map((DATA.sektor || []).map(s => [s.kode, s]));
+  const allSek = (w.eko && w.eko.sektor) ? w.eko.sektor : [];
+  const maxPct = Math.max(...allSek.map(s => s.pct), 1);
+  const q = kecSearchQuery.toLowerCase();
+  const visible = q
+    ? allSek.filter(s => {
+      const m = sekMetaMap.get(s.kode) || {};
+      return (m.nama || '').toLowerCase().includes(q) || (m.singkat || '').toLowerCase().includes(q) || s.kode.toLowerCase().includes(q);
+    })
+    : allSek;
+
+  if (!visible.length) {
+    ul.innerHTML = '<li class="muted" style="padding:12px;text-align:center">Sektor tidak ditemukan</li>';
+    return;
+  }
+
+  for (const s of visible) {
+    const m = sekMetaMap.get(s.kode) || { nama: s.kode, singkat: s.kode, warna: '#3c6491' };
+    const barPct = Math.min(100, (s.pct / maxPct) * 100);
+    const valTxt = `Rp ${fmtDec(s.adhb25 / 1000)} T · ${fmtDec(s.pct)}%`;
+    const li = document.createElement('li');
+    li.className = `fas-item ${s.kode === selectedSekKode ? 'active' : ''}`;
+    li.dataset.kode = s.kode;
+    li.innerHTML = `
+      <div class="fas-top">
+        <span class="fas-left">
+          <span class="fas-ico-wrap" style="color:${m.warna}">${sekIco(s.kode)}</span>
+          <span class="fas-name">${s.kode} · ${m.singkat}</span>
+        </span>
+        <span class="fas-val">${valTxt}</span>
+      </div>
+      <div class="fas-bar-track">
+        <div class="fas-bar-fill" style="width:${barPct.toFixed(1)}%;background:${s.basis ? '#122b49' : '#8bb2d6'}"></div>
+      </div>
+    `;
+    li.addEventListener('click', () => selectSektorItem(s.kode));
+    ul.appendChild(li);
+  }
+}
+
+function selectSektorItem(kode) {
+  if (!selectedW || !selectedW.eko) return;
+  const allSek = selectedW.eko.sektor || [];
+  let s = allSek.find(x => x.kode === kode);
+  if (!s && kode === 'OTHER') s = allSek[8] || allSek[0];
+  if (!s) return;
+
+  selectedSekKode = s.kode;
+  adegan.selectFasilitas(s.kode);
+  document.querySelectorAll('.fas-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.kode === s.kode);
+  });
+
+  const sekMetaMap = new Map((DATA.sektor || []).map(x => [x.kode, x]));
+  const m = sekMetaMap.get(s.kode) || { nama: s.kode, singkat: s.kode, kelompok: 'Ekonomi' };
+  const rankIdx = allSek.findIndex(x => x.kode === s.kode) + 1;
+
+  document.getElementById('fas-kat').textContent = `Sektor ${s.kode} · ${m.kelompok}`;
+  const stBadge = document.getElementById('fas-status');
+  const slqCls = s.slq_dlq || (s.basis ? 'Andalan' : 'Tertinggal');
+  stBadge.textContent = slqCls;
+  stBadge.className = `status-badge ${slqCls === 'Unggulan' || slqCls === 'Andalan' ? 'badge-surplus' : ''}`;
+
+  document.getElementById('fas-nama').textContent = m.nama;
+  document.getElementById('fas-sni-ref').textContent = `Kontributor #${rankIdx} dari 17 sektor di ${selectedW.nama_lengkap}`;
+
+  document.getElementById('fas-lbl-1').innerHTML = `${ico('wallet')} PDRB ADHB 2025`;
+  document.getElementById('fas-eks').textContent = `Rp ${fmtDec(s.adhb25 / 1000)} T`;
+  document.getElementById('fas-sub-1').textContent = `${fmtDec(s.pct)}% dari PDRB`;
+
+  document.getElementById('fas-lbl-2').innerHTML = `${ico('star')} SLQ &amp; DLQ`;
+  document.getElementById('fas-butuh').textContent = s.lq.toFixed(2).replace('.', ',');
+  document.getElementById('fas-sub-2').textContent = `DLQ ${(s.dlq ?? 1).toFixed(2).replace('.', ',')} · ${slqCls}`;
+
+  document.getElementById('fas-lbl-3').innerHTML = `${ico('trending')} Tumbuh 21–25`;
+  document.getElementById('fas-gap').innerHTML = fmtTriDec(s.growth_21_25 || 0, '%');
+  document.getElementById('fas-pct').textContent = `ADHK Rp ${fmtDec(s.adhk25 / 1000)} T`;
+
+  document.getElementById('fas-lbl-4').innerHTML = `${ico('target')} Daya Saing (D)`;
+  document.getElementById('fas-skor').innerHTML = fmtTriInt(s.ss_d || 0, ' M');
+  document.getElementById('fas-rasio').textContent = `${s.ss_cls}`;
+
+  document.getElementById('fas-desc').innerHTML = `
+    <div class="highlight-row" style="margin:0">
+      <div class="kv-row"><span class="kv-k">Matriks SLQ × DLQ</span><span class="kv-v">${slqCls} (${s.lq.toFixed(2).replace('.', ',')} · ${(s.dlq ?? 1).toFixed(2).replace('.', ',')})</span></div>
+      <div class="kv-row"><span class="kv-k">Provincial Share (N)</span><span class="kv-v">${tri(s.ss_n)}Rp ${fmtInt(Math.abs(s.ss_n))} M</span></div>
+      <div class="kv-row"><span class="kv-k">Bauran Industri (P)</span><span class="kv-v">${tri(s.ss_p)}Rp ${fmtInt(Math.abs(s.ss_p))} M</span></div>
+      <div class="kv-row"><span class="kv-k">Daya Saing Lokal (D)</span><span class="kv-v">${tri(s.ss_d)}Rp ${fmtInt(Math.abs(s.ss_d))} M</span></div>
+    </div>
+  `;
+  document.getElementById('fas-note').textContent =
+    'Klik model 3D sektor atau daftar 17 lapangan usaha di kiri untuk berpindah.';
 }
 
 function renderKecamatanList(w, kecList) {
@@ -837,8 +1466,7 @@ function renderFasilitasList() {
 
     if (activeLens === 'gap') {
       const cls = st.gap >= 0 ? 'txt-surplus' : 'txt-defisit';
-      const sign = st.gap >= 0 ? '+' : '';
-      valHtml = `<span class="fas-val ${cls}">${sign}${fmtInt(st.gap)} (${fmtDec(st.pct)}%)</span>`;
+      valHtml = `<span class="fas-val ${cls}">${tri(st.gap)}${fmtInt(Math.abs(st.gap))} (${fmtDec(st.pct)}%)</span>`;
       barPct = Math.min(100, (Math.min(st.pct, 160) / 160) * 100);
       barCol = st.gap >= 0 ? '#1e3a5f' : '#7c95b0';
       showSniMark = true;
@@ -862,7 +1490,7 @@ function renderFasilitasList() {
     li.innerHTML = `
       <div class="fas-top">
         <span class="fas-left">
-          <i class="fas-dot" style="background:${f.warna}"></i>
+          <span class="fas-ico-wrap" style="color:${f.warna}">${fasIco(f.kode)}</span>
           <span class="fas-name">${f.nama}</span>
         </span>
         ${valHtml}
@@ -906,7 +1534,7 @@ function selectFasilitas(kode) {
   document.getElementById('fas-butuh').textContent = fmtInt(st.butuh);
 
   const gapEl = document.getElementById('fas-gap');
-  gapEl.textContent = `${st.gap >= 0 ? '+' : ''}${fmtInt(st.gap)}`;
+  gapEl.innerHTML = fmtTriInt(st.gap);
   gapEl.className = `stat-num ${st.gap >= 0 ? 'txt-surplus' : 'txt-defisit'}`;
 
   document.getElementById('fas-pct').textContent = `${fmtDec(st.pct)}% terpenuhi`;
@@ -946,20 +1574,25 @@ function bindControls() {
   if (kecSearchInput) {
     kecSearchInput.addEventListener('input', (e) => {
       kecSearchQuery = e.target.value.trim();
-      if (selectedW && KEC_DATA && KEC_DATA[selectedW.kode]) {
+      if (activeTheme === 'perekonomian' && selectedW) {
+        renderSektorList(selectedW);
+      } else if (selectedW && KEC_DATA && KEC_DATA[selectedW.kode]) {
         renderKecamatanList(selectedW, KEC_DATA[selectedW.kode]);
       }
     });
   }
 
-  // Collapsible left & right panels (applies smoothly across both Level 1 & Level 2)
-  const panelHidden = { left: false, right: false };
+  // Collapsible left & right panels (mobile/tablet starts with left drawer closed so map stays wide open!)
+  const isCompact = window.innerWidth <= 768;
+  const panelHidden = { left: isCompact, right: false };
   const syncSidePanels = () => {
     document.querySelectorAll('.panel-left').forEach(p => p.classList.toggle('panel-hidden', panelHidden.left));
     document.querySelectorAll('.panel-right').forEach(p => p.classList.toggle('panel-hidden', panelHidden.right));
+    document.querySelectorAll('.right-col-stack').forEach(p => p.classList.toggle('panel-hidden', panelHidden.right));
     document.getElementById('reopen-left').classList.toggle('hidden', !panelHidden.left);
     document.getElementById('reopen-right').classList.toggle('hidden', !panelHidden.right);
   };
+  syncSidePanels();
   document.querySelectorAll('.panel-hide-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       panelHidden[btn.dataset.toggleSide] = true;
@@ -969,11 +1602,51 @@ function bindControls() {
   document.getElementById('reopen-left').addEventListener('click', () => { panelHidden.left = false; syncSidePanels(); });
   document.getElementById('reopen-right').addEventListener('click', () => { panelHidden.right = false; syncSidePanels(); });
 
+  // Tap/click support for info-icon tooltips (especially for touch & keyboard users)
+  document.addEventListener('click', (e) => {
+    const icon = e.target.closest('.info-icon');
+    document.querySelectorAll('.info-icon.open').forEach(el => {
+      if (el !== icon) el.classList.remove('open');
+    });
+    if (icon) {
+      e.stopPropagation();
+      icon.classList.toggle('open');
+    }
+  });
+
   document.getElementById('btn-back-level').addEventListener('click', () => {
     if (currentLevel === 2) goToOverview();
   });
 
-  document.getElementById('btn-reset-root').addEventListener('click', () => goToOverview());
+  const btnReset = document.getElementById('btn-reset-root');
+  const btnView2d = document.getElementById('btn-view-2d');
+  const sync2dBtn = (is2d) => {
+    if (!btnView2d) return;
+    btnView2d.textContent = is2d ? '◈ 3D' : '⊞ 2D';
+    btnView2d.classList.toggle('active-pill', is2d);
+    btnView2d.title = is2d
+      ? 'Kembalikan sudut pandang peta 3D miring'
+      : 'Ubah sudut pandang peta ke tampilan datar 2D dari atas';
+  };
+  if (btnView2d) {
+    btnView2d.addEventListener('click', () => {
+      const next = !adegan.isTopDown;
+      adegan.setTopDown(next);
+      sync2dBtn(next);
+    });
+  }
+  const btnCompass = document.getElementById('map-compass');
+  if (btnCompass) {
+    btnCompass.addEventListener('click', () => adegan.snapNorth());
+  }
+  if (btnReset) {
+    btnReset.disabled = false;
+    btnReset.title = 'Reset sudut pandang & zoom kamera';
+    btnReset.addEventListener('click', () => {
+      adegan.resetView();
+      sync2dBtn(false);
+    });
+  }
 
   const btnGrav = document.getElementById('btn-gravity-toggle');
   if (btnGrav) {
@@ -986,14 +1659,28 @@ function bindControls() {
   }
 
   const modal = document.getElementById('pwk-modal');
-  const openSummaryModal = async (forceDemo = false, scopeRegion = null) => {
-    const isDemo = forceDemo || activeTheme === 'kependudukan';
-    document.getElementById('pwk-modal-grid').classList.toggle('hidden', isDemo);
+  const openSummaryModal = async (forceMode = null, scopeRegion = null) => {
+    const mode = forceMode || activeTheme;
+    const isDemo = mode === 'kependudukan';
+    const isEko = mode === 'perekonomian';
+    const isPerm = mode === 'permukiman';
+    document.getElementById('pwk-modal-grid').classList.toggle('hidden', isDemo || isEko || isPerm);
     document.getElementById('demo-modal-grid').classList.toggle('hidden', !isDemo);
+    const ekoGrid = document.getElementById('eko-modal-grid');
+    if (ekoGrid) ekoGrid.classList.toggle('hidden', !isEko);
+    const permGrid = document.getElementById('perm-modal-grid');
+    if (permGrid) permGrid.classList.toggle('hidden', !isPerm);
+
     if (isDemo) {
       const targetW = scopeRegion || (currentLevel === 2 ? selectedW : null);
       if (targetW) await ensureKecData();
       renderDemoModal(targetW);
+    } else if (isEko) {
+      const targetW = scopeRegion || (currentLevel === 2 ? selectedW : null);
+      renderEkoModal(targetW);
+    } else if (isPerm) {
+      const targetW = scopeRegion || null;
+      renderPermModal(targetW);
     } else {
       document.getElementById('pwk-modal-title').textContent = 'Ringkasan Struktur Wilayah Jawa Barat';
       document.getElementById('pwk-modal-sub').textContent = 'Sintesis Skalogram Marshall, Rank-Size Rule (Zipf), Kesesuaian RTRW Perda 9/2022, Prioritas Intervensi & Model Gravitasi.';
@@ -1002,14 +1689,25 @@ function bindControls() {
     modal.classList.remove('hidden');
   };
 
-  document.getElementById('btn-pwk-modal').addEventListener('click', () => openSummaryModal(false, null));
+  document.getElementById('btn-pwk-modal').addEventListener('click', () => openSummaryModal(null, null));
   const btnDemoDetail = document.getElementById('btn-open-demo-detail');
   if (btnDemoDetail) btnDemoDetail.addEventListener('click', () => { if (selectedW) goToDetail(selectedW); });
   const btnPiramida = document.getElementById('btn-open-piramida');
-  if (btnPiramida) btnPiramida.addEventListener('click', () => openSummaryModal(true, selectedW));
+  if (btnPiramida) btnPiramida.addEventListener('click', () => openSummaryModal('kependudukan', selectedW));
+  const btnEkoDetail = document.getElementById('btn-open-eko-detail');
+  if (btnEkoDetail) btnEkoDetail.addEventListener('click', () => { if (selectedW) goToDetail(selectedW); });
+  const btnEkoModal = document.getElementById('btn-open-eko-modal');
+  if (btnEkoModal) btnEkoModal.addEventListener('click', () => openSummaryModal('perekonomian', selectedW));
+  const btnPermModal = document.getElementById('btn-open-perm-modal');
+  if (btnPermModal) btnPermModal.addEventListener('click', () => { if (selectedW) goToDetail(selectedW); });
   document.getElementById('btn-close-pwk').addEventListener('click', () => modal.classList.add('hidden'));
   modal.addEventListener('click', (e) => {
     if (e.target === modal) modal.classList.add('hidden');
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+      modal.classList.add('hidden');
+    }
   });
 
   const applyMapMetric = (m) => {
@@ -1019,7 +1717,11 @@ function bindControls() {
 
     const activeGroup = activeTheme === 'kependudukan'
       ? document.getElementById('mode-kependudukan')
-      : document.getElementById('mode-sentralitas');
+      : activeTheme === 'perekonomian'
+        ? document.getElementById('mode-perekonomian')
+        : activeTheme === 'permukiman'
+          ? document.getElementById('mode-permukiman')
+          : document.getElementById('mode-sentralitas');
     activeGroup.querySelectorAll('.toggle-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.mapMetric === m);
     });
@@ -1060,42 +1762,42 @@ function bindControls() {
     } else if (m === 'ipm') {
       legTitle.textContent = 'Indeks Pembangunan Manusia (2025)';
       legGrid.innerHTML = `
-        <span class="leg-item"><i class="dot orde-1"></i>≥ 80 Sangat Tinggi</span>
-        <span class="leg-item"><i class="dot orde-2"></i>76–79,9 Tinggi</span>
-        <span class="leg-item"><i class="dot orde-3"></i>73–75,9 Menengah+</span>
-        <span class="leg-item"><i class="dot orde-4"></i>&lt; 73 Menengah</span>
+        <span class="leg-item"><i class="dot orde-1"></i>≥ 80 (Sangat Tinggi)</span>
+        <span class="leg-item"><i class="dot orde-2"></i>76–79,9 (Tinggi)</span>
+        <span class="leg-item"><i class="dot orde-3"></i>73–75,9 (Menengah+)</span>
+        <span class="leg-item"><i class="dot orde-4"></i>&lt; 73 (Menengah)</span>
       `;
     } else if (m === 'kepadatan') {
       legTitle.textContent = 'Kepadatan Penduduk (Jiwa/km²)';
       legGrid.innerHTML = `
-        <span class="leg-item"><i class="dot orde-1"></i>≥ 8.000 Sangat Padat</span>
-        <span class="leg-item"><i class="dot orde-2"></i>2.000–7.999 Padat</span>
-        <span class="leg-item"><i class="dot orde-3"></i>1.000–1.999 Sedang</span>
-        <span class="leg-item"><i class="dot orde-4"></i>&lt; 1.000 Rendah</span>
+        <span class="leg-item"><i class="dot orde-1"></i>≥ 8.000</span>
+        <span class="leg-item"><i class="dot orde-2"></i>2.000–7.999</span>
+        <span class="leg-item"><i class="dot orde-3"></i>1.000–1.999</span>
+        <span class="leg-item"><i class="dot orde-4"></i>&lt; 1.000</span>
       `;
     } else if (m === 'laju') {
       legTitle.textContent = 'Laju Pertumbuhan (%/Tahun)';
       legGrid.innerHTML = `
-        <span class="leg-item"><i class="dot orde-1"></i>≥ 1,25% Cepat</span>
-        <span class="leg-item"><i class="dot orde-2"></i>1,05–1,24% Tinggi</span>
-        <span class="leg-item"><i class="dot orde-3"></i>0,85–1,04% Sedang</span>
-        <span class="leg-item"><i class="dot orde-4"></i>&lt; 0,85% Lambat</span>
+        <span class="leg-item"><i class="dot orde-1"></i>≥ 1,25%</span>
+        <span class="leg-item"><i class="dot orde-2"></i>1,05–1,24%</span>
+        <span class="leg-item"><i class="dot orde-3"></i>0,85–1,04%</span>
+        <span class="leg-item"><i class="dot orde-4"></i>&lt; 0,85%</span>
       `;
     } else if (m === 'rasio_jk') {
       legTitle.textContent = 'Rasio Jenis Kelamin (L / 100 P)';
       legGrid.innerHTML = `
-        <span class="leg-item"><i class="dot orde-1"></i>≥ 104,0 Dominan L</span>
-        <span class="leg-item"><i class="dot orde-2"></i>102,5–103,9 Tinggi</span>
-        <span class="leg-item"><i class="dot orde-3"></i>101,0–102,4 Seimbang+</span>
-        <span class="leg-item"><i class="dot orde-4"></i>&lt; 101,0 Seimbang</span>
+        <span class="leg-item"><i class="dot orde-1"></i>≥ 104,0</span>
+        <span class="leg-item"><i class="dot orde-2"></i>102,5–103,9</span>
+        <span class="leg-item"><i class="dot orde-3"></i>101,0–102,4</span>
+        <span class="leg-item"><i class="dot orde-4"></i>&lt; 101,0</span>
       `;
     } else if (m === 'tpt') {
       legTitle.textContent = 'Pengangguran Terbuka (TPT 2025)';
       legGrid.innerHTML = `
-        <span class="leg-item"><i class="dot orde-1"></i>≥ 7,8% Tinggi</span>
-        <span class="leg-item"><i class="dot orde-2"></i>6,8–7,7% Atas Rata2</span>
-        <span class="leg-item"><i class="dot orde-3"></i>5,5–6,7% Menengah</span>
-        <span class="leg-item"><i class="dot orde-4"></i>&lt; 5,5% Rendah</span>
+        <span class="leg-item"><i class="dot orde-1"></i>≥ 7,8%</span>
+        <span class="leg-item"><i class="dot orde-2"></i>6,8–7,7%</span>
+        <span class="leg-item"><i class="dot orde-3"></i>5,5–6,7%</span>
+        <span class="leg-item"><i class="dot orde-4"></i>&lt; 5,5%</span>
       `;
     } else if (m === 'umk') {
       legTitle.textContent = 'UMK Provinsi Jawa Barat (2026)';
@@ -1104,6 +1806,78 @@ function bindControls() {
         <span class="leg-item"><i class="dot orde-2"></i>Rp 3,8–4,9 Jt</span>
         <span class="leg-item"><i class="dot orde-3"></i>Rp 2,8–3,7 Jt</span>
         <span class="leg-item"><i class="dot orde-4"></i>&lt; Rp 2,8 Jt</span>
+      `;
+    } else if (m === 'pdrb_adhb') {
+      legTitle.textContent = 'PDRB ADHB 2025 (Rp Triliun)';
+      legGrid.innerHTML = `
+        <span class="leg-item"><i class="dot orde-1"></i>≥ Rp 200 T</span>
+        <span class="leg-item"><i class="dot orde-2"></i>Rp 100–199 T</span>
+        <span class="leg-item"><i class="dot orde-3"></i>Rp 50–99 T</span>
+        <span class="leg-item"><i class="dot orde-4"></i>&lt; Rp 50 T</span>
+      `;
+    } else if (m === 'pdrb_kap') {
+      legTitle.textContent = 'PDRB / Kapita 2025 (Rp Juta)';
+      legGrid.innerHTML = `
+        <span class="leg-item"><i class="dot orde-1"></i>≥ Rp 100 Jt</span>
+        <span class="leg-item"><i class="dot orde-2"></i>Rp 60–99 Jt</span>
+        <span class="leg-item"><i class="dot orde-3"></i>Rp 35–59 Jt</span>
+        <span class="leg-item"><i class="dot orde-4"></i>&lt; Rp 35 Jt</span>
+      `;
+    } else if (m === 'laju_eko') {
+      legTitle.textContent = 'Laju Pertumbuhan Ekonomi 2025';
+      legGrid.innerHTML = `
+        <span class="leg-item"><i class="dot orde-1"></i>≥ 5,5% Cepat</span>
+        <span class="leg-item"><i class="dot orde-2"></i>5,0–5,4% Tinggi</span>
+        <span class="leg-item"><i class="dot orde-3"></i>4,5–4,9% Sedang</span>
+        <span class="leg-item"><i class="dot orde-4"></i>&lt; 4,5% Moderat</span>
+      `;
+    } else if (m === 'dom_sektor') {
+      legTitle.textContent = 'Sektor Ekonomi Dominan (2025)';
+      legGrid.innerHTML = `
+        <span class="leg-item"><i class="dot orde-1"></i>${ico('factory')} Industri (C)</span>
+        <span class="leg-item"><i class="dot orde-2"></i>${ico('shop')} Perdagangan (G)</span>
+        <span class="leg-item"><i class="dot orde-3"></i>${ico('leaf')} Pertanian (A)</span>
+        <span class="leg-item"><i class="dot orde-4"></i>${ico('building')} Jasa / Lainnya</span>
+      `;
+    } else if (m === 'hunian') {
+      legTitle.textContent = 'Backlog Kepemilikan Rumah (%)';
+      legGrid.innerHTML = `
+        <span class="leg-item"><i class="dot orde-1"></i>≥ 28%</span>
+        <span class="leg-item"><i class="dot orde-2"></i>18–27,9%</span>
+        <span class="leg-item"><i class="dot orde-3"></i>12–17,9%</span>
+        <span class="leg-item"><i class="dot orde-4"></i>&lt; 12%</span>
+      `;
+    } else if (m === 'air_minum') {
+      legTitle.textContent = 'Akses Air Minum Layak (%)';
+      legGrid.innerHTML = `
+        <span class="leg-item"><i class="dot orde-1"></i>≥ 95%</span>
+        <span class="leg-item"><i class="dot orde-2"></i>90–94,9%</span>
+        <span class="leg-item"><i class="dot orde-3"></i>85–89,9%</span>
+        <span class="leg-item"><i class="dot orde-4"></i>&lt; 85%</span>
+      `;
+    } else if (m === 'sanitasi') {
+      legTitle.textContent = 'Akses Sanitasi Layak (%)';
+      legGrid.innerHTML = `
+        <span class="leg-item"><i class="dot orde-1"></i>≥ 90%</span>
+        <span class="leg-item"><i class="dot orde-2"></i>80–89,9%</span>
+        <span class="leg-item"><i class="dot orde-3"></i>70–79,9%</span>
+        <span class="leg-item"><i class="dot orde-4"></i>&lt; 70%</span>
+      `;
+    } else if (m === 'panjang_jalan') {
+      legTitle.textContent = 'Total Panjang Jalan (km)';
+      legGrid.innerHTML = `
+        <span class="leg-item"><i class="dot orde-1"></i>≥ 2.000 km</span>
+        <span class="leg-item"><i class="dot orde-2"></i>1.200–1.999</span>
+        <span class="leg-item"><i class="dot orde-3"></i>700–1.199</span>
+        <span class="leg-item"><i class="dot orde-4"></i>&lt; 700 km</span>
+      `;
+    } else if (m === 'kondisi_jalan') {
+      legTitle.textContent = 'Kondisi Jalan Mantap (%)';
+      legGrid.innerHTML = `
+        <span class="leg-item"><i class="dot orde-1"></i>≥ 92%</span>
+        <span class="leg-item"><i class="dot orde-2"></i>85–91,9%</span>
+        <span class="leg-item"><i class="dot orde-3"></i>75–84,9%</span>
+        <span class="leg-item"><i class="dot orde-4"></i>&lt; 75%</span>
       `;
     } else {
       legTitle.textContent = 'Hirarki Pusat Pelayanan';
@@ -1115,12 +1889,15 @@ function bindControls() {
       `;
     }
 
-    if (activeTheme === 'kependudukan') renderTop5();
+    if (activeTheme === 'kependudukan' || activeTheme === 'perekonomian' || activeTheme === 'permukiman') renderTop5();
   };
 
   const setTheme = (theme) => {
     activeTheme = theme;
     const isDemo = theme === 'kependudukan';
+    const isEko = theme === 'perekonomian';
+    const isPerm = theme === 'permukiman';
+    const isSent = theme === 'sentralitas';
 
     document.querySelectorAll('.theme-btn').forEach(b => {
       const on = b.dataset.theme === theme;
@@ -1128,16 +1905,43 @@ function bindControls() {
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
 
-    document.getElementById('mode-sentralitas').classList.toggle('hidden', isDemo);
+    document.getElementById('mode-sentralitas').classList.toggle('hidden', !isSent);
     document.getElementById('mode-kependudukan').classList.toggle('hidden', !isDemo);
-    document.getElementById('card-body-sentralitas').classList.toggle('hidden', isDemo);
+    const modeEko = document.getElementById('mode-perekonomian');
+    if (modeEko) modeEko.classList.toggle('hidden', !isEko);
+    const modePerm = document.getElementById('mode-permukiman');
+    if (modePerm) modePerm.classList.toggle('hidden', !isPerm);
+
+    document.getElementById('card-body-sentralitas').classList.toggle('hidden', !isSent);
     document.getElementById('card-body-kependudukan').classList.toggle('hidden', !isDemo);
+    const bodyEko = document.getElementById('card-body-perekonomian');
+    if (bodyEko) bodyEko.classList.toggle('hidden', !isEko);
+    const bodyPerm = document.getElementById('card-body-permukiman');
+    if (bodyPerm) bodyPerm.classList.toggle('hidden', !isPerm);
+
+    const ctaSent = document.getElementById('cta-sentralitas');
+    if (ctaSent) ctaSent.classList.toggle('hidden', !isSent);
+    const ctaDemo = document.getElementById('cta-kependudukan');
+    if (ctaDemo) ctaDemo.classList.toggle('hidden', !isDemo);
+    const ctaEko = document.getElementById('cta-perekonomian');
+    if (ctaEko) ctaEko.classList.toggle('hidden', !isEko);
+    const ctaPerm = document.getElementById('cta-permukiman');
+    if (ctaPerm) ctaPerm.classList.toggle('hidden', !isPerm);
+
+    if (currentLevel === 1) {
+      document.getElementById('foot-left').textContent =
+        OVERVIEW_FOOT[theme] || OVERVIEW_FOOT.sentralitas;
+    }
+    const footR = document.getElementById('foot-right');
+    if (footR) footR.textContent = THEME_SOURCES[theme] || THEME_SOURCES.sentralitas;
 
     const btnGrav = document.getElementById('btn-gravity-toggle');
-    if (btnGrav) btnGrav.classList.toggle('hidden', isDemo);
-    adegan.setThemeVisuals(isDemo);
+    if (btnGrav) btnGrav.classList.toggle('hidden', currentLevel !== 1 || !isSent);
+    adegan.setThemeVisuals(!isSent);
 
     const dm = (DATA && DATA.meta && DATA.meta.kependudukan) || {};
+    const em = (DATA && DATA.meta && DATA.meta.perekonomian) || {};
+    const pm = (DATA && DATA.meta && DATA.meta.permukiman) || {};
     const kpiDiv3 = document.getElementById('kpi-div-3');
     const kpiCell3 = document.getElementById('kpi-cell-3');
     if (isDemo) {
@@ -1155,9 +1959,39 @@ function bindControls() {
       document.getElementById('kpi-val-3').textContent = `${fmtDec(dm.tpak_jabar || 66.99)}%`;
       document.getElementById('kpi-sub-3').textContent = `Partisipasi Angkatan Kerja`;
       document.getElementById('btn-pwk-modal').textContent = 'Demografi ↗';
+    } else if (isEko) {
+      document.getElementById('header-subtitle').textContent =
+        'PDRB 17 lapangan usaha (2021–2025), Location Quotient (LQ), Shift-Share, dan Tipologi Klassen 27 kabupaten/kota.';
+      document.getElementById('kpi-lbl-1').innerHTML = `${ico('wallet')} PDRB Jabar 2025`;
+      document.getElementById('kpi-wilayah').textContent = `Rp ${fmtDec(em.adhb25_t || 3038.7)} T`;
+      document.getElementById('kpi-penduduk').textContent = `ADHK Rp ${fmtDec(em.adhk25_t || 1845.3)} T`;
+      document.getElementById('kpi-lbl-2').innerHTML = `${ico('users')} PDRB / Kapita`;
+      document.getElementById('kpi-sni').textContent = `Rp ${fmtDec(em.pdrb_kap_jt || 59.9)} Jt`;
+      document.getElementById('kpi-sub-2').textContent = `Rata-rata Provinsi`;
+      if (kpiDiv3) kpiDiv3.classList.remove('hidden');
+      if (kpiCell3) kpiCell3.classList.remove('hidden');
+      document.getElementById('kpi-lbl-3').innerHTML = `${ico('trending')} Tumbuh 21–25`;
+      document.getElementById('kpi-val-3').innerHTML = fmtTriDec(em.growth_21_25_pct || 22.4, '%');
+      document.getElementById('kpi-sub-3').innerHTML = `CAGR ${fmtTriDec(em.cagr_21_25_pct || 5.2, '%')} / thn`;
+      document.getElementById('btn-pwk-modal').textContent = 'Ekonomi ↗';
+    } else if (isPerm) {
+      document.getElementById('header-subtitle').textContent =
+        'Kepemilikan & backlog hunian, luas lantai, akses air minum, sanitasi layak, serta panjang & kondisi jalan 27 kabupaten/kota.';
+      document.getElementById('kpi-lbl-1').innerHTML = `${ico('home')} Backlog Hunian`;
+      document.getElementById('kpi-wilayah').textContent = `${fmtDec((pm.backlog_kk_total || 2763674) / 1e6)} Jt KK`;
+      document.getElementById('kpi-penduduk').textContent = `Milik Sendiri ${fmtDec(pm.milik_sendiri_pct || 83.6)}%`;
+      document.getElementById('kpi-lbl-2').innerHTML = `${ico('map')} Panjang Jalan`;
+      document.getElementById('kpi-sni').textContent = `${fmtInt(pm.jalan_total || 32085)} km`;
+      document.getElementById('kpi-sub-2').textContent = `Nas ${fmtInt(pm.jalan_nasional || 1717)} · Prov ${fmtInt(pm.jalan_provinsi || 2285)}`;
+      if (kpiDiv3) kpiDiv3.classList.remove('hidden');
+      if (kpiCell3) kpiCell3.classList.remove('hidden');
+      document.getElementById('kpi-lbl-3').innerHTML = `${ico('trending')} Jalan Mantap`;
+      document.getElementById('kpi-val-3').textContent = `${fmtDec(pm.jalan_mantap_pct || 84.8)}%`;
+      document.getElementById('kpi-sub-3').textContent = `Beraspal ${fmtDec(pm.jalan_aspal_pct || 63.0)}%`;
+      document.getElementById('btn-pwk-modal').textContent = 'Permukiman ↗';
     } else {
       document.getElementById('header-subtitle').textContent =
-        'Struktur ruang, sentralitas fasilitas, sosial-ekonomi, dan perekonomian 27 kabupaten/kota.';
+        'Struktur ruang, sentralitas fasilitas, kesesuaian RTRW, dan prioritas layanan 27 kabupaten/kota.';
       document.getElementById('kpi-lbl-1').innerHTML = `${ico('map')} Lingkup Wilayah`;
       document.getElementById('kpi-wilayah').textContent = `${DATA.meta.jumlah_wilayah} Kab/Kota`;
       document.getElementById('kpi-penduduk').textContent = `${fmtInt(DATA.meta.total_penduduk)} Jiwa`;
@@ -1190,7 +2024,7 @@ function bindControls() {
       adegan.setDetailLens(activeLens);
       renderFasilitasList();
       if (currentLevel === 2) {
-        document.getElementById('foot-left').textContent = FOOT_LENS[activeLens];
+        document.getElementById('foot-left').innerHTML = FOOT_LENS[activeLens];
       }
     });
   });
@@ -1378,18 +2212,6 @@ function renderPwkModal() {
     ]
   );
 
-  // 3b. Tipologi Klassen (PDRB 2025, Unified Slate Navy)
-  renderGroup(
-    'pwk-klassen-bars',
-    `Klasifikasi PDRB/Kapita (rata-rata Rp ${fmtDec(meta.avg_pdrb_kapita_jt || 57)} Jt) vs Laju Pertumbuhan (rata-rata ${fmtDec(meta.avg_laju_pdrb || 5.47)}%):`,
-    [
-      { lbl: 'K1 · Maju & Tumbuh Cepat', col: '#1e3a5f', items: DATA.wilayah.filter(w => w.klassen === 1) },
-      { lbl: 'K2 · Maju Tertekan', col: '#3c6491', items: DATA.wilayah.filter(w => w.klassen === 2) },
-      { lbl: 'K3 · Berkembang Cepat', col: '#6f94ba', items: DATA.wilayah.filter(w => w.klassen === 3) },
-      { lbl: 'K4 · Relatif Tertinggal', col: '#b0c5db', items: DATA.wilayah.filter(w => w.klassen === 4) }
-    ]
-  );
-
   // 4. Top 5 Gravity Corridors
   const cor = meta.top_koridor || [];
   document.getElementById('pwk-corridors').innerHTML = cor.map((c, i) => `
@@ -1565,7 +2387,7 @@ function renderDemoModal(scopeW = null) {
   const depTuaVal = useRegion ? fmtDec(src.dep_tua) : fmtDec(((dm.usia_lansia_pct || 7.2) / Math.max(1, dm.usia_produktif_pct || 69.8)) * 100);
   const ageingVal = useRegion ? fmtDec(src.indeks_penuaan) : fmtDec(((dm.usia_lansia_pct || 7.2) / Math.max(1, dm.usia_muda_pct || 23.1)) * 100);
   const tipePir = useRegion ? (src.tipe_piramida || 'Stasioner') : 'Stasioner';
-  const bonusLbl = useRegion ? (src.status_bonus || 'Window of Opportunity') : 'Window of Opportunity';
+  const bonusLbl = (useRegion ? (src.status_bonus || 'Bonus Demografi') : 'Bonus Demografi').replace(/Window of Opportunity/i, 'Bonus Demografi');
 
   document.getElementById('demo-piramida-note').innerHTML = `
     <div class="age-sum-head">
@@ -1640,7 +2462,7 @@ function renderDemoModal(scopeW = null) {
         <div class="stat-box"><span class="stat-lbl">Usia Muda (0–14)</span><strong class="stat-num stat-num-sm">${fmtInt(src.usia_muda)}</strong><span class="stat-sub">${fmtDec(src.pct_muda)}% · Dep ${fmtDec(src.dep_muda)}%</span></div>
         <div class="stat-box"><span class="stat-lbl">Produktif (15–64)</span><strong class="stat-num stat-num-sm">${fmtInt(src.usia_produktif)}</strong><span class="stat-sub">${fmtDec(src.pct_produktif)}% populasi</span></div>
         <div class="stat-box"><span class="stat-lbl">Lansia (65+)</span><strong class="stat-num stat-num-sm">${fmtInt(src.usia_lansia)}</strong><span class="stat-sub">${fmtDec(src.pct_lansia)}% · Ageing ${fmtDec(src.indeks_penuaan)}</span></div>
-        <div class="stat-box"><span class="stat-lbl">Status &amp; Tipe</span><strong class="stat-num stat-num-sm">${src.tipe_piramida}</strong><span class="stat-sub">${src.status_bonus}</span></div>
+        <div class="stat-box"><span class="stat-lbl">Status &amp; Tipe</span><strong class="stat-num stat-num-sm">${src.tipe_piramida}</strong><span class="stat-sub">${bonusLbl}</span></div>
       </div>
       <div style="margin-top:10px;display:flex;justify-content:flex-end">
         <button class="nav-pill" id="btn-switch-prov-pir">Lihat Perbandingan Provinsi Jawa Barat →</button>
@@ -1712,6 +2534,313 @@ function renderDemoModal(scopeW = null) {
       </div>
     `).join('');
   wireChipFocus(tptEl);
+}
+
+function renderEkoModal(scopeW = null) {
+  if (!DATA || !DATA.meta || !DATA.meta.perekonomian) return;
+  const em = DATA.meta.perekonomian;
+  const useRegion = Boolean(scopeW && scopeW.eko && scopeW.eko.sektor);
+  const regionName = useRegion ? (scopeW.nama_lengkap || scopeW.nama) : 'Provinsi Jawa Barat';
+  const sekMetaMap = new Map((DATA.sektor || []).map(s => [s.kode, s]));
+
+  document.getElementById('pwk-modal-title').textContent = `Analisis Ekonomi ${regionName}`;
+  document.getElementById('pwk-modal-sub').textContent = useRegion
+    ? `Proporsi 17 Lapangan Usaha PDRB 2025, SLQ × DLQ, HHI, Shift-Share 2021–2025 & Ketimpangan Wilayah Jawa Barat.`
+    : `Indeks Williamson, Gini Spasial, Entropi Theil, Kurva Lorenz, Struktur 17 Sektor PDRB & Tipologi Klassen 2025.`;
+  document.getElementById('eko-modal-chart-title').textContent = `Proporsi Sektor PDRB 2025 — ${regionName}`;
+  document.getElementById('eko-modal-badge').textContent = useRegion
+    ? `ADHB Rp ${fmtDec(scopeW.eko.adhb25_t)} T · HHI ${(scopeW.eko.hhi || 0).toFixed(2).replace('.', ',')} · ${scopeW.eko.unggulan_count || 0} Unggulan`
+    : `ADHB Rp ${fmtDec(em.adhb25_t)} T · Tumbuh +${fmtDec(em.growth_21_25_pct)}% (21–25)`;
+
+  // 0. Regional Inequality Indices (Williamson, Spatial Gini, Theil) + Interactive Lorenz Curve
+  const vwEl = document.getElementById('eko-vw-val');
+  if (vwEl) {
+    vwEl.textContent = (em.williamson || 0).toFixed(3).replace('.', ',');
+    document.getElementById('eko-vw-sub').textContent = em.williamson_status || '—';
+    document.getElementById('eko-gini-val').textContent = (em.spatial_gini || 0).toFixed(3).replace('.', ',');
+    document.getElementById('eko-gini-sub').textContent = em.gini_status || '—';
+    document.getElementById('eko-theil-val').textContent = (em.theil || 0).toFixed(3).replace('.', ',');
+    document.getElementById('eko-ineq-badge').textContent = `27 Kab/Kota · Basis PDRB ADHB & Penduduk 2025`;
+
+    const lor = em.lorenz || [];
+    const lBox = document.getElementById('lorenz-chart');
+    if (lBox && lor.length > 2) {
+      const LW = 760, LH = 195, pL = 44, pR = 20, pT = 20, pB = 28;
+      const xL = (v) => pL + (v / 100) * (LW - pL - pR);
+      const yL = (v) => LH - pB - (v / 100) * (LH - pT - pB);
+      const pathLor = lor.map((pt, i) => `${i === 0 ? 'M' : 'L'}${xL(pt.x).toFixed(1)},${yL(pt.y).toFixed(1)}`).join(' ');
+      const areaGap = `${pathLor} L${xL(0).toFixed(1)},${yL(0).toFixed(1)} Z`;
+      const ticks = [0, 25, 50, 75, 100].map(v => `
+        <line x1="${pL}" y1="${yL(v).toFixed(1)}" x2="${LW - pR}" y2="${yL(v).toFixed(1)}" stroke="#ece7dc" stroke-dasharray="3 3" />
+        <text x="${pL - 7}" y="${(yL(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#7c8794">${v}%</text>
+        <text x="${xL(v).toFixed(1)}" y="${LH - pB + 12}" text-anchor="middle" font-size="9.5" fill="#7c8794">${v}%</text>
+      `).join('');
+      const dots = lor.slice(1).map(pt => `
+        <circle cx="${xL(pt.x).toFixed(1)}" cy="${yL(pt.y).toFixed(1)}" r="3.2" fill="#1e3a5f" stroke="#fff" stroke-width="1.3" />
+      `).join('');
+
+      lBox.innerHTML = `
+        <svg viewBox="0 0 ${LW} ${LH}" id="lorenz-svg">
+          <defs>
+            <linearGradient id="lorenzFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1e3a5f" stop-opacity="0.22" />
+              <stop offset="100%" stop-color="#1e3a5f" stop-opacity="0.06" />
+            </linearGradient>
+          </defs>
+          ${ticks}
+          <line x1="${pL}" y1="${LH - pB}" x2="${LW - pR}" y2="${LH - pB}" stroke="#cfc8ba" />
+          <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${LH - pB}" stroke="#cfc8ba" />
+          <path d="${areaGap}" fill="url(#lorenzFill)" />
+          <line x1="${xL(0).toFixed(1)}" y1="${yL(0).toFixed(1)}" x2="${xL(100).toFixed(1)}" y2="${yL(100).toFixed(1)}" stroke="#94a3b8" stroke-width="1.8" stroke-dasharray="5 4" />
+          <path d="${pathLor}" fill="none" stroke="#1e3a5f" stroke-width="2.6" class="zipf-line-anim" />
+          ${dots}
+          <line id="lor-guide" x1="0" y1="${pT}" x2="0" y2="${LH - pB}" stroke="#1e3a5f" stroke-opacity="0.28" stroke-dasharray="3 3" visibility="hidden" />
+          <circle id="lor-dot" cx="0" cy="0" r="5.8" fill="#1e3a5f" stroke="#fff" stroke-width="2.2" visibility="hidden" />
+          <text x="${pL + 10}" y="${pT - 6}" font-size="10.5" fill="#1e3a5f" font-weight="700">— Kurva Lorenz Spasial (G = ${(em.spatial_gini || 0).toFixed(3).replace('.', ',')})</text>
+          <text x="${pL + 235}" y="${pT - 6}" font-size="10.5" fill="#64748b" font-weight="700">--- Garis Pemerataan Sempurna (45°)</text>
+          <text x="${LW / 2}" y="${LH - 2}" text-anchor="middle" font-size="10" fill="#5d6a79">Kumulatif % Penduduk (diurutkan dari PDRB/Kapita terendah → tertinggi · Arahkan kursor / klik)</text>
+        </svg>
+        <div id="lorenz-tooltip" class="zipf-tooltip"></div>
+      `;
+
+      const svgL = document.getElementById('lorenz-svg');
+      const guideL = document.getElementById('lor-guide');
+      const dotL = document.getElementById('lor-dot');
+      const tipL = document.getElementById('lorenz-tooltip');
+      let activeLorIdx = -1;
+
+      svgL.addEventListener('mousemove', (e) => {
+        const rect = svgL.getBoundingClientRect();
+        const relX = ((e.clientX - rect.left) / rect.width) * LW;
+        const pctX = Math.max(0, Math.min(100, ((relX - pL) / (LW - pL - pR)) * 100));
+        let bestIdx = 1, bestDist = 999;
+        for (let i = 1; i < lor.length; i++) {
+          const dist = Math.abs(lor[i].x - pctX);
+          if (dist < bestDist) { bestDist = dist; bestIdx = i; }
+        }
+        const pt = lor[bestIdx];
+        if (!pt) return;
+        activeLorIdx = bestIdx;
+        const cx = xL(pt.x), cy = yL(pt.y);
+        guideL.setAttribute('x1', cx); guideL.setAttribute('x2', cx); guideL.setAttribute('visibility', 'visible');
+        dotL.setAttribute('cx', cx); dotL.setAttribute('cy', cy); dotL.setAttribute('visibility', 'visible');
+        tipL.innerHTML = `
+          <strong>${pt.nama}</strong>
+          <div class="zt-row"><span>PDRB / Kapita</span><b>Rp ${fmtDec(pt.kap || 0)} Jt</b></div>
+          <div class="zt-row"><span>Kum. Penduduk</span><b>${fmtDec(pt.x)}%</b></div>
+          <div class="zt-row"><span>Kum. PDRB</span><b>${fmtDec(pt.y)}%</b></div>
+          <em>Klik untuk sorot di peta</em>
+        `;
+        const px = Math.max(96, Math.min(rect.width - 96, (cx / LW) * rect.width));
+        const py = Math.max(12, (cy / LH) * rect.height);
+        tipL.style.left = `${px}px`;
+        tipL.style.top = `${py}px`;
+        tipL.classList.add('show');
+      });
+      svgL.addEventListener('mouseleave', () => {
+        guideL.setAttribute('visibility', 'hidden');
+        dotL.setAttribute('visibility', 'hidden');
+        tipL.classList.remove('show');
+        activeLorIdx = -1;
+      });
+      svgL.addEventListener('click', () => {
+        if (activeLorIdx < 1) return;
+        const pt = lor[activeLorIdx];
+        const target = DATA.wilayah.find(w => w.nama === pt.nama);
+        if (target) {
+          document.getElementById('pwk-modal').classList.add('hidden');
+          if (currentLevel !== 1) goToOverview();
+          selectedW = target;
+          adegan.selectWilayah(target);
+          updateWilayahPreviewCard(target);
+        }
+      });
+
+      document.getElementById('eko-lorenz-note').innerHTML =
+        `<strong>Keterangan:</strong> Nilai Indeks Williamson sebesar <strong>${(em.williamson || 0).toFixed(3).replace('.', ',')}</strong> (${em.williamson_status}) mencerminkan konsentrasi PDRB tinggi pada koridor industri Bekasi–Karawang dan Kota Bandung dibandingkan wilayah selatan Jawa Barat, sedangkan Gini Spasial sebesar <strong>${(em.spatial_gini || 0).toFixed(3).replace('.', ',')}</strong> (${em.gini_status}) dan Entropi Theil <strong>${(em.theil || 0).toFixed(3).replace('.', ',')}</strong>.`;
+    }
+  }
+
+  const rawList = useRegion
+    ? scopeW.eko.sektor
+    : [...(em.sektor_prov || [])].sort((a, b) => b.adhb25 - a.adhb25);
+  const top10 = rawList.slice(0, 10);
+  const maxPct = Math.max(...top10.map(s => s.pct), 1);
+
+  document.getElementById('eko-sektor-bars').innerHTML = top10.map(s => {
+    const m = sekMetaMap.get(s.kode) || { singkat: s.kode, warna: '#1e3a5f' };
+    const lqBadge = useRegion ? ` · LQ ${s.lq.toFixed(2).replace('.', ',')} · ${s.slq_dlq || ''}` : '';
+    return `
+      <div class="pwk-mrow">
+        <span style="min-width:142px;font-weight:700">${s.kode} · ${m.singkat}</span>
+        <div class="pwk-mbar"><div class="pwk-mfill" style="width:${((s.pct / maxPct) * 100).toFixed(1)}%;background:${m.warna}"></div></div>
+        <strong style="min-width:168px;text-align:right">${fmtDec(s.pct)}% (Rp ${fmtDec(s.adhb25 / 1000)} T)${lqBadge}</strong>
+      </div>
+    `;
+  }).join('') + (useRegion ? `<div style="margin-top:8px;display:flex;justify-content:flex-end"><button class="nav-pill" id="btn-switch-prov-eko">Lihat Provinsi Jawa Barat →</button></div>` : '');
+
+  const btnSw = document.getElementById('btn-switch-prov-eko');
+  if (btnSw) btnSw.addEventListener('click', () => renderEkoModal(null));
+
+  const wireChipFocus = (container) => {
+    container.querySelectorAll('.pwk-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = DATA.wilayah.find(x => x.kode === btn.dataset.kode);
+        if (target) {
+          document.getElementById('pwk-modal').classList.add('hidden');
+          if (currentLevel !== 1) goToOverview();
+          selectedW = target;
+          adegan.selectWilayah(target);
+          updateWilayahPreviewCard(target);
+        }
+      });
+    });
+  };
+
+  // Top 5 PDRB ADHB
+  const topAdhb = [...DATA.wilayah].sort((a, b) => (b.eko?.adhb25_t || 0) - (a.eko?.adhb25_t || 0)).slice(0, 5);
+  const maxT = topAdhb[0]?.eko?.adhb25_t || 450;
+  const adhbBox = document.getElementById('eko-top-adhb');
+  adhbBox.innerHTML = topAdhb.map(w => `
+    <div class="pwk-mrow">
+      <button class="pwk-chip" data-kode="${w.kode}" style="min-width:118px;text-align:left">${w.nama}</button>
+      <div class="pwk-mbar"><div class="pwk-mfill" style="width:${((w.eko.adhb25_t / maxT) * 100).toFixed(1)}%;background:#1e3a5f"></div></div>
+      <strong style="min-width:74px;text-align:right">Rp ${fmtDec(w.eko.adhb25_t)} T</strong>
+    </div>
+  `).join('');
+  wireChipFocus(adhbBox);
+
+  // Top 5 PDRB / Kapita
+  const topKap = [...DATA.wilayah].sort((a, b) => (b.eko?.pdrb_kap_jt || 0) - (a.eko?.pdrb_kap_jt || 0)).slice(0, 5);
+  const maxK = topKap[0]?.eko?.pdrb_kap_jt || 150;
+  const kapBox = document.getElementById('eko-top-kap');
+  kapBox.innerHTML = topKap.map(w => `
+    <div class="pwk-mrow">
+      <button class="pwk-chip" data-kode="${w.kode}" style="min-width:118px;text-align:left">${w.nama}</button>
+      <div class="pwk-mbar"><div class="pwk-mfill" style="width:${((w.eko.pdrb_kap_jt / maxK) * 100).toFixed(1)}%;background:#3c6491"></div></div>
+      <strong style="min-width:74px;text-align:right">Rp ${fmtDec(w.eko.pdrb_kap_jt)} Jt</strong>
+    </div>
+  `).join('');
+  wireChipFocus(kapBox);
+
+  // Tipologi Klassen 4 Kuadran
+  const klBox = document.getElementById('eko-klassen-bars');
+  const klGroups = [
+    { lbl: 'K1 · Maju & Tumbuh Cepat', col: '#1e3a5f', items: DATA.wilayah.filter(w => w.klassen === 1) },
+    { lbl: 'K2 · Maju Tertekan', col: '#3c6491', items: DATA.wilayah.filter(w => w.klassen === 2) },
+    { lbl: 'K3 · Berkembang Cepat', col: '#6f94ba', items: DATA.wilayah.filter(w => w.klassen === 3) },
+    { lbl: 'K4 · Relatif Tertinggal', col: '#b0c5db', items: DATA.wilayah.filter(w => w.klassen === 4) }
+  ];
+  klBox.innerHTML = `<p class="pwk-explain">Klasifikasi PDRB/Kapita (rata-rata Rp ${fmtDec(DATA.meta.avg_pdrb_kapita_jt || 57)} Jt) vs Laju Pertumbuhan (rata-rata ${fmtDec(DATA.meta.avg_laju_pdrb || 5.47)}%). Klik wilayah untuk sorot di peta:</p>` +
+    klGroups.map(({ lbl, col, items }) => `
+      <div class="pwk-mgroup">
+        <div class="pwk-mrow">
+          <span style="min-width:155px;font-weight:700">${lbl}</span>
+          <div class="pwk-mbar"><div class="pwk-mfill" style="width:${(items.length / 27) * 100}%;background:${col}"></div></div>
+          <strong style="min-width:44px;text-align:right">${items.length} wil.</strong>
+        </div>
+        <div class="pwk-chips">${items.length ? items.map(w => `<button class="pwk-chip" data-kode="${w.kode}">${w.nama}</button>`).join('') : '<span class="muted" style="font-size:10.5px">Tidak ada wilayah</span>'}</div>
+      </div>
+    `).join('');
+  wireChipFocus(klBox);
+}
+
+function renderPermModal(scopeW = null) {
+  if (!DATA || !DATA.meta || !DATA.meta.permukiman) return;
+  const pmProv = DATA.meta.permukiman;
+  const useRegion = Boolean(scopeW && scopeW.permukiman);
+  const pm = useRegion ? scopeW.permukiman : pmProv;
+  const regionName = useRegion ? (scopeW.nama_lengkap || scopeW.nama) : 'Provinsi Jawa Barat';
+
+  document.getElementById('pwk-modal-title').textContent = `Permukiman & Infrastruktur Jalan — ${regionName}`;
+  document.getElementById('pwk-modal-sub').textContent =
+    'Kepemilikan & backlog hunian (KK), distribusi luas lantai rumah (m²), air minum, sanitasi, serta panjang & kondisi jalan (BPS 2026).';
+  document.getElementById('perm-modal-chart-title').textContent = useRegion
+    ? `Profil Hunian & Jalan — ${regionName}`
+    : 'Struktur Kewenangan Jalan & Hunian Provinsi Jawa Barat (2025)';
+  document.getElementById('perm-modal-badge').textContent = useRegion
+    ? `Backlog ${fmtInt(pm.backlog_kk)} KK (${fmtDec(pm.backlog_pct)}%) · Jalan ${fmtInt(pm.jalan_total)} km`
+    : `Total Jalan ${fmtInt(pmProv.jalan_total)} km · Mantap ${fmtDec(pmProv.jalan_mantap_pct)}%`;
+
+  const barsEl = document.getElementById('perm-detail-bars');
+  const jTot = Math.max(0.1, pm.jalan_total || 1);
+  const rows = [
+    { lbl: 'Jalan Nasional', pct: ((pm.jalan_nasional || 0) / jTot) * 100, txt: `${fmtDec(pm.jalan_nasional || 0)} km (${fmtDec(((pm.jalan_nasional || 0) / jTot) * 100)}%)`, col: '#122b49' },
+    { lbl: 'Jalan Provinsi', pct: ((pm.jalan_provinsi || 0) / jTot) * 100, txt: `${fmtDec(pm.jalan_provinsi || 0)} km (${fmtDec(((pm.jalan_provinsi || 0) / jTot) * 100)}%)`, col: '#326396' },
+    { lbl: 'Jalan Kab/Kota', pct: ((pm.jalan_kabkot || 0) / jTot) * 100, txt: `${fmtInt(pm.jalan_kabkot || 0)} km (${fmtDec(((pm.jalan_kabkot || 0) / jTot) * 100)}%)`, col: '#8bb2d6' },
+    { lbl: 'Milik Sendiri', pct: pm.milik_sendiri_pct || 0, txt: `${fmtDec(pm.milik_sendiri_pct || 0)}% rumah tangga`, col: '#122b49' },
+    { lbl: 'Akses Air Minum Layak', pct: useRegion ? scopeW.air_minum_pct : pmProv.air_minum_pct, txt: `${fmtDec(useRegion ? scopeW.air_minum_pct : pmProv.air_minum_pct)}%`, col: '#326396' },
+    { lbl: 'Akses Sanitasi Layak', pct: useRegion ? scopeW.sanitasi_pct : pmProv.sanitasi_pct, txt: `${fmtDec(useRegion ? scopeW.sanitasi_pct : pmProv.sanitasi_pct)}%`, col: '#6f94ba' }
+  ];
+  barsEl.innerHTML = rows.map(r => `
+    <div class="pwk-mrow">
+      <span style="min-width:155px;font-weight:700">${r.lbl}</span>
+      <div class="pwk-mbar"><div class="pwk-mfill" style="width:${Math.min(100, r.pct).toFixed(1)}%;background:${r.col}"></div></div>
+      <strong style="min-width:135px;text-align:right">${r.txt}</strong>
+    </div>
+  `).join('') + (useRegion ? `<div style="margin-top:8px;display:flex;justify-content:flex-end"><button class="nav-pill" id="btn-switch-prov-perm">Lihat Provinsi Jawa Barat →</button></div>` : '');
+
+  const btnSw = document.getElementById('btn-switch-prov-perm');
+  if (btnSw) btnSw.addEventListener('click', () => renderPermModal(null));
+
+  const wireChipFocus = (container) => {
+    container.querySelectorAll('.pwk-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = DATA.wilayah.find(x => x.kode === btn.dataset.kode);
+        if (target) {
+          document.getElementById('pwk-modal').classList.add('hidden');
+          if (currentLevel !== 1) goToOverview();
+          selectedW = target;
+          adegan.selectWilayah(target);
+          updateWilayahPreviewCard(target);
+        }
+      });
+    });
+  };
+
+  const topB = [...DATA.wilayah].sort((a, b) => (b.permukiman?.backlog_pct || 0) - (a.permukiman?.backlog_pct || 0)).slice(0, 5);
+  const maxB = topB[0]?.permukiman?.backlog_pct || 45;
+  const bBox = document.getElementById('perm-top-backlog');
+  bBox.innerHTML = topB.map(w => `
+    <div class="pwk-mrow">
+      <button class="pwk-chip" data-kode="${w.kode}" style="min-width:118px;text-align:left">${w.nama}</button>
+      <div class="pwk-mbar"><div class="pwk-mfill" style="width:${((w.permukiman.backlog_pct / maxB) * 100).toFixed(1)}%;background:#122b49"></div></div>
+      <strong style="min-width:64px;text-align:right">${fmtDec(w.permukiman.backlog_pct)}%</strong>
+    </div>
+  `).join('');
+  wireChipFocus(bBox);
+
+  const topJ = [...DATA.wilayah].sort((a, b) => (b.permukiman?.jalan_total || 0) - (a.permukiman?.jalan_total || 0)).slice(0, 5);
+  const maxJ = topJ[0]?.permukiman?.jalan_total || 4500;
+  const jBox = document.getElementById('perm-top-jalan');
+  jBox.innerHTML = topJ.map(w => `
+    <div class="pwk-mrow">
+      <button class="pwk-chip" data-kode="${w.kode}" style="min-width:118px;text-align:left">${w.nama}</button>
+      <div class="pwk-mbar"><div class="pwk-mfill" style="width:${((w.permukiman.jalan_total / maxJ) * 100).toFixed(1)}%;background:#326396"></div></div>
+      <strong style="min-width:74px;text-align:right">${fmtInt(w.permukiman.jalan_total)} km</strong>
+    </div>
+  `).join('');
+  wireChipFocus(jBox);
+
+  const mBox = document.getElementById('perm-mantap-bars');
+  const mGroups = [
+    { lbl: 'Sangat Mantap (≥ 92%)', col: '#122b49', items: DATA.wilayah.filter(w => (w.permukiman?.jalan_mantap_pct || 0) >= 92) },
+    { lbl: 'Mantap (85–91,9%)', col: '#326396', items: DATA.wilayah.filter(w => (w.permukiman?.jalan_mantap_pct || 0) >= 85 && (w.permukiman?.jalan_mantap_pct || 0) < 92) },
+    { lbl: 'Cukup (75–84,9%)', col: '#8bb2d6', items: DATA.wilayah.filter(w => (w.permukiman?.jalan_mantap_pct || 0) >= 75 && (w.permukiman?.jalan_mantap_pct || 0) < 85) },
+    { lbl: 'Perlu Perbaikan (< 75%)', col: '#c7d9eb', items: DATA.wilayah.filter(w => (w.permukiman?.jalan_mantap_pct || 0) < 75) }
+  ];
+  mBox.innerHTML = `<p class="pwk-explain">Rata-rata kemantapan jalan (Baik + Sedang) Provinsi Jawa Barat: <strong>${fmtDec(pmProv.jalan_mantap_pct)}%</strong>. Klik wilayah untuk menyorot di peta:</p>` +
+    mGroups.map(({ lbl, col, items }) => `
+      <div class="pwk-mgroup">
+        <div class="pwk-mrow">
+          <span style="min-width:155px;font-weight:700">${lbl}</span>
+          <div class="pwk-mbar"><div class="pwk-mfill" style="width:${(items.length / 27) * 100}%;background:${col}"></div></div>
+          <strong style="min-width:44px;text-align:right">${items.length} wil.</strong>
+        </div>
+        <div class="pwk-chips">${items.map(w => `<button class="pwk-chip" data-kode="${w.kode}">${w.nama} (${fmtDec(w.permukiman.jalan_mantap_pct)}%)</button>`).join('')}</div>
+      </div>
+    `).join('');
+  wireChipFocus(mBox);
 }
 
 init();
